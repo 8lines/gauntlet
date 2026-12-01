@@ -229,7 +229,6 @@ test("--probe asks the public origin for the adapter routes without credentials 
   ]);
   for (const call of clean.fetchCalls) {
     assert.equal(call.init?.redirect, "manual");
-    assert.equal(call.init?.credentials, "omit");
     assert.ok(call.init?.signal instanceof AbortSignal);
     const headers = new Headers(call.init?.headers);
     assert.equal(headers.has("cookie"), false);

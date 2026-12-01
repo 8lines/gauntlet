@@ -1,9 +1,11 @@
 # Every ingress class except tailscale requires password authentication.
-# Create the gauntlet-auth Secret (key GAUNTLET_AUTH_SECRET) through the
-# platform's secret manager, and replace the placeholder hash below with the
-# output of `node dist/auth-cli.js hash-password` from the Gauntlet image.
-auth:
-  existingSecret: gauntlet-auth
+# Create the gauntlet-auth Secret, holding only the key GAUNTLET_AUTH_SECRET,
+# through the platform's secret manager, and replace the placeholder hash below
+# with the output of `node dist/auth-cli.js hash-password` from the Gauntlet
+# image. envFrom loads that key; `auth.existingSecret: gauntlet-auth` works too.
+envFrom:
+  - secretRef:
+      name: gauntlet-auth
 
 config:
   auth:

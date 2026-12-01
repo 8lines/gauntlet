@@ -277,7 +277,6 @@ async function reachabilityChecks(target: StaticTargetConfig, dependencies: Pref
         method: "GET",
         headers: { accept: "application/json" },
         redirect: "manual",
-        credentials: "omit",
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
       });
       if (await looksLikeAdapter(response)) reachable.push(path);
