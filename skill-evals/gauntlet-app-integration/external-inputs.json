@@ -19,7 +19,7 @@
     },
     {
       "path": "examples/symfony/composer.lock",
-      "sha256": "f809c2361f7d1c5a4d71872bcdb953b10a861bf817090f4862d27f9c9e0fc82a"
+      "sha256": "890d393653da2c773bfb8b299ffa86551ee675f05c616a442b5c3de2041318aa"
     },
     {
       "path": "package.json",
@@ -73,7 +73,7 @@
         ".phpunit.result.cache",
         "vendor"
       ],
-      "sha256": "be661f437a49a5476182066ddab218a77f2011fb7b19ad1cbf5e7afea5dd9b22"
+      "sha256": "bd3cff8034e06564e1ec37b2aee3e73b2b8427083e127253f6f7a0834545e145"
     },
     {
       "path": "packages/protocol",

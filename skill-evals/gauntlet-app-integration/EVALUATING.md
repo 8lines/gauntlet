@@ -125,3 +125,4 @@ checked the final bytes.
 - 2026-11-04: The Symfony locks were updated within the 7.4 line for new security advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-11-28: Security hardening changed the bound SDK, deployment and skill sources. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-01: Bind the committed Symfony bundle README. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-01: Bind the Symfony 7.4 locks updated for new advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
