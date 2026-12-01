@@ -73,7 +73,7 @@
         ".phpunit.result.cache",
         "vendor"
       ],
-      "sha256": "1f55ecbde5af2c502d33dc6f5914cddbba598153bf961466c7a50ebe1b6b34cd"
+      "sha256": "be661f437a49a5476182066ddab218a77f2011fb7b19ad1cbf5e7afea5dd9b22"
     },
     {
       "path": "packages/protocol",

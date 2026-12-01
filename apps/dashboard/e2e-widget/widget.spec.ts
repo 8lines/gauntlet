@@ -4,6 +4,9 @@ const HOST = "http://127.0.0.1:4410";
 const UNLISTED = "http://127.0.0.1:4412";
 const GAUNTLET = "http://localhost:4411";
 const PANEL_URL = `${GAUNTLET}/widget/`;
+// Mirrors DOCUMENT_POLICY in apps/server/src/widget.ts, so a policy change shows up here.
+const DOCUMENT_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+  + "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 const FIRST = "11111111-1111-4111-8111-111111111111";
 const SECOND = "22222222-2222-4222-8222-222222222222";
 const FINALIZE = "Finalize agency application";
@@ -341,9 +344,9 @@ test("the panel opened directly explains itself and only listed origins may fram
 
   const widgetResponse = await page.request.get(PANEL_URL);
   expect(widgetResponse.status()).toBe(200);
-  expect(widgetResponse.headers()["content-security-policy"]).toBe("frame-ancestors http://127.0.0.1:4410");
+  expect(widgetResponse.headers()["content-security-policy"]).toBe(`${DOCUMENT_POLICY}; frame-ancestors http://127.0.0.1:4410`);
 
   const dashboardResponse = await page.request.get(`${GAUNTLET}/`);
   expect(dashboardResponse.status()).toBe(200);
-  expect(dashboardResponse.headers()["content-security-policy"]).toBe("frame-ancestors 'none'");
+  expect(dashboardResponse.headers()["content-security-policy"]).toBe(`${DOCUMENT_POLICY}; frame-ancestors 'none'`);
 });
