@@ -13,6 +13,8 @@ import dev.eightlines.gauntlet.core.model.OperationImpact;
 import dev.eightlines.gauntlet.core.model.ProtocolId;
 import dev.eightlines.gauntlet.core.model.ValidationError;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,14 +24,18 @@ import java.util.Set;
 public final class RequestEnvelopeValidator {
   static final int MAX_JSON_BYTES = 4 * 1024 * 1024;
 
+  /**
+   * Reads and parses a JSON request body, refusing it as soon as more than {@link #MAX_JSON_BYTES}
+   * bytes arrive, so that a chunked body without a {@code Content-Length} is never buffered beyond
+   * the limit.
+   */
+  public JsonObject parse(HttpServletRequest request) {
+    requireJsonMedia(request);
+    return parse(request, readBounded(request));
+  }
+
   public JsonObject parse(HttpServletRequest request, byte[] body) {
-    String contentType = request.getContentType();
-    if (contentType == null) throw problem("unsupported-media-type", "Unsupported media type", 415);
-    String media = contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
-    if (!media.equals("application/json")
-        && !media.matches("^application/[a-z0-9!#$&^_.+-]+\\+json$")) {
-      throw problem("unsupported-media-type", "Unsupported media type", 415);
-    }
+    requireJsonMedia(request);
     if (body != null && body.length > MAX_JSON_BYTES) {
       throw problem("request-too-large", "Request too large", 413);
     }
@@ -44,6 +50,31 @@ public final class RequestEnvelopeValidator {
       throw exception;
     } catch (RuntimeException exception) {
       throw problem("invalid-json", "Invalid JSON", 400);
+    }
+  }
+
+  private static void requireJsonMedia(HttpServletRequest request) {
+    String contentType = request.getContentType();
+    if (contentType == null) throw problem("unsupported-media-type", "Unsupported media type", 415);
+    String media = contentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
+    if (!media.equals("application/json")
+        && !media.matches("^application/[a-z0-9!#$&^_.+-]+\\+json$")) {
+      throw problem("unsupported-media-type", "Unsupported media type", 415);
+    }
+  }
+
+  private static byte[] readBounded(HttpServletRequest request) {
+    if (request.getContentLengthLong() > MAX_JSON_BYTES) {
+      throw problem("request-too-large", "Request too large", 413);
+    }
+    try {
+      byte[] body = request.getInputStream().readNBytes(MAX_JSON_BYTES + 1);
+      if (body.length > MAX_JSON_BYTES) {
+        throw problem("request-too-large", "Request too large", 413);
+      }
+      return body;
+    } catch (IOException exception) {
+      throw new UncheckedIOException(exception);
     }
   }
 

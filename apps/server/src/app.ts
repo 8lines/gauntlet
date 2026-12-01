@@ -31,12 +31,21 @@ import { createRunProxyService } from "./run-proxy-service.js";
 import { createSqlitePinStore } from "./sqlite-pin-store.js";
 import { createStaticTargetProvider } from "./static-target-provider.js";
 import { createTargetRegistry } from "./target-registry.js";
-import { FRAME_ANCESTORS_NONE, registerWidget, type WidgetOptions } from "./widget.js";
+import { registerRequestSecurity, validateAllowedHosts } from "./request-security.js";
+import { contentSecurityPolicy, FRAME_ANCESTORS_NONE, registerWidget, type WidgetOptions } from "./widget.js";
 
 const DEFAULT_MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
 const MAX_MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
+/** Time a client has to send a complete request, headers and body; responses may stream longer. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 120_000;
+/** Node's default time to receive the request headers. */
+const DEFAULT_HEADERS_TIMEOUT_MS = 60_000;
+/** How often Node checks connections against the request timeout at most (its own default). */
+const MAX_CONNECTIONS_CHECK_INTERVAL_MS = 30_000;
+
 export const DASHBOARD_FRAME_POLICY = FRAME_ANCESTORS_NONE;
+export const DASHBOARD_CONTENT_SECURITY_POLICY = contentSecurityPolicy(DASHBOARD_FRAME_POLICY);
 
 export interface CreateAppOptions {
   readonly environment: EnvironmentDescriptor;
@@ -61,6 +70,13 @@ export interface CreateAppOptions {
   /** Authentication; omitted ⇒ disabled. Any mode other than `none` needs the signing secret. */
   readonly auth?: AuthOptions;
   /**
+   * `GAUNTLET_ALLOWED_HOSTS`: hostnames or `host:port` entries a request's `Host` must match,
+   * besides loopback names and the host of `auth.publicUrl`. Omitted ⇒ any Host is accepted.
+   */
+  readonly allowedHosts?: readonly string[];
+  /** Milliseconds a client has to send a complete request; defaults to two minutes. */
+  readonly requestTimeout?: number;
+  /**
    * Existing, writable directory for Gauntlet's SQLite database (`gauntlet.sqlite`), which holds
    * pinned operations. Omitted ⇒ the database is in memory and is lost on restart.
    */
@@ -81,6 +97,11 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
   const auth = options.auth ?? { configuration: AUTH_DISABLED };
   if (auth.configuration.mode !== "none" && auth.secret === undefined) {
     throw new TypeError("Authentication requires GAUNTLET_AUTH_SECRET");
+  }
+  const allowedHosts = options.allowedHosts === undefined ? undefined : validateAllowedHosts(options.allowedHosts);
+  const requestTimeout = options.requestTimeout ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  if (!Number.isSafeInteger(requestTimeout) || requestTimeout <= 0) {
+    throw new TypeError("requestTimeout must be a positive safe integer");
   }
   const clock = options.clock ?? (() => new Date());
   const maxUploadBytes = options.maxUploadBytes ?? DEFAULT_MAX_UPLOAD_BYTES;
@@ -123,11 +144,24 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       logger: false,
       exposeHeadRoutes: false,
       bodyLimit: options.bodyLimit ?? 1024 * 1024,
-      clientErrorHandler: (_error, socket) => sendClientErrorProblem(socket),
+      // Bounds slow request bodies only: Node stops the clock once a request is fully received,
+      // so long-lived responses such as run event streams are unaffected.
+      requestTimeout,
+      // Node ignores a request timeout shorter than the headers timeout, so bound that one too.
+      http: {
+        headersTimeout: Math.min(DEFAULT_HEADERS_TIMEOUT_MS, requestTimeout),
+        connectionsCheckingInterval: Math.min(MAX_CONNECTIONS_CHECK_INTERVAL_MS, Math.max(10, Math.floor(requestTimeout / 4))),
+      },
+      clientErrorHandler: (error, socket) => sendClientErrorProblem(socket, error),
       routerOptions: {
         onBadUrl: (_path, _request, response) => sendBadUrlProblem(response),
       },
       ...(routing.rewriteUrl === undefined ? {} : { rewriteUrl: routing.rewriteUrl }),
+    });
+    registerRequestSecurity(app, {
+      ...(allowedHosts === undefined ? {} : { allowedHosts }),
+      ...(auth.configuration.mode === "none" ? {} : { publicUrl: auth.configuration.publicUrl }),
+      ...(mcp.allowedOrigins === undefined ? {} : { mcpAllowedOrigins: mcp.allowedOrigins }),
     });
     routing.install(app);
     app.addHook("onClose", async () => {
@@ -233,20 +267,20 @@ export async function registerDashboard(
           : "no-cache",
       );
       if (normalized.toLowerCase().endsWith(".html")) {
-        reply.header("content-security-policy", DASHBOARD_FRAME_POLICY);
+        reply.header("content-security-policy", DASHBOARD_CONTENT_SECURITY_POLICY);
       }
     },
   });
 
   if (index === undefined) {
     return {
-      sendIndex: (reply) => reply.header("content-security-policy", DASHBOARD_FRAME_POLICY).sendFile("index.html"),
+      sendIndex: (reply) => reply.header("content-security-policy", DASHBOARD_CONTENT_SECURITY_POLICY).sendFile("index.html"),
     };
   }
   const body = index;
   const sendIndex = (reply: FastifyReply): FastifyReply => reply
     .header("cache-control", "no-cache")
-    .header("content-security-policy", DASHBOARD_FRAME_POLICY)
+    .header("content-security-policy", DASHBOARD_CONTENT_SECURITY_POLICY)
     .type("text/html; charset=utf-8")
     .send(body);
   app.get("/", (_request, reply) => sendIndex(reply));

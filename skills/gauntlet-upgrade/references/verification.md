@@ -10,6 +10,7 @@ After the replacement, follow the Verify section of the upgrade runbook (`docs/r
 - every configured target appears once with the exact expected environment name and kind;
 - mismatched and disabled adapters stay blocked;
 - the public application route still denies `/_gauntlet/v1`;
+- the preflight check passes: `./gauntlet check --probe` for Compose, or `node dist/check-cli.js --probe` in the Gauntlet container for Helm and source, reports no `error` (record its warnings in the report);
 - one read-only or low-impact operation completes, and a confirmation-required operation still requires acknowledgement;
 - logs contain no secret, credential, raw idempotency key, or internal exception detail;
 - each applied guide step has the effect it describes (for example persistence: no `GAUNTLET_DATA_EPHEMERAL` warning after enabling `GAUNTLET_DATA_DIR` or `persistence.enabled`).

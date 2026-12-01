@@ -8,6 +8,7 @@ import {
   parseHelmDocuments,
   render,
   renderNotes,
+  renderNotesWithValues,
   stagingValues,
   CHART_VERSION,
 } from "./test-support.mjs";
@@ -282,13 +283,40 @@ test("Helm 4 dry-run NOTES expose only the internal unauthenticated endpoint war
   assert.match(notes, /gauntlet\.acme-staging\.svc\.cluster\.local:8080/);
   assert.match(notes, /non-production/i);
   assert.match(notes, /private network/i);
-  assert.match(notes, /authentication is not included/i);
+  assert.match(notes, /authentication is off/i);
   assert.match(notes, /public exposure is unsupported/i);
+  assert.match(notes, /^WARNING: .*every Pod in the cluster can reach Gauntlet/m);
+  assert.doesNotMatch(notes, /v0\.1/);
   for (const forbidden of [
     "organizations",
     "Organizations staging",
     "http://organizations.acme-staging.svc.cluster.local:8080",
   ]) assert.equal(notes.includes(forbidden), false);
+});
+
+test("NOTES drop the cluster-wide warning once password authentication or a NetworkPolicy is enabled", () => {
+  const passwordHash = `scrypt$16384$8$1$${"A".repeat(22)}$${"B".repeat(43)}`;
+  const authenticated = renderNotesWithValues(stringify({
+    auth: { existingSecret: "gauntlet-auth" },
+    config: { auth: { mode: "password", publicUrl: "https://gauntlet.staging.internal", password: { shared: { hash: passwordHash } } } },
+  }));
+  assert.match(authenticated, /password authentication is enabled/i);
+  assert.doesNotMatch(authenticated, /WARNING/);
+
+  const isolated = renderNotesWithValues(stringify({
+    networkPolicy: {
+      enabled: true,
+      ingressPeers: [{
+        namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "tailscale" } },
+        podSelector: { matchLabels: { "gauntlet-access": "allowed" } },
+      }],
+    },
+  }));
+  assert.match(isolated, /authentication is off/i);
+  assert.doesNotMatch(isolated, /WARNING/);
+
+  assert.match(renderNotesWithValues(stringify({ config: { auth: { mode: "none" } } })), /^WARNING: /m);
+  assert.throws(() => renderNotesWithValues(7), /Helm NOTES/);
 });
 
 test("YAML-like legal namespace labels remain strings on every namespaced resource", () => {

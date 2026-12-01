@@ -153,14 +153,24 @@ test("selector-only NetworkPolicy blocks ALB ingress instead of broadening sourc
     }],
     tls: [],
   };
+  // Password authentication is configured so the policy conflict is the only failure.
+  const passwordAuth = [
+    "--set-string", "auth.existingSecret=gauntlet-auth",
+    "--set-json", `config.auth={"mode":"password","publicUrl":"https://gauntlet.staging.internal","password":{"shared":{"hash":"scrypt$16384$8$1$${"A".repeat(22)}$${"B".repeat(43)}"}}}`,
+  ];
   assert.deepEqual(
-    renderPolicy(["--set-json", `ingress=${JSON.stringify(privateAlb)}`], {
+    renderPolicy([...passwordAuth, "--set-json", `ingress=${JSON.stringify(privateAlb)}`], {
       expectedStatus: 1,
     }),
     [],
   );
+  assert.equal(
+    renderPolicy([...passwordAuth, "--set-json", `ingress=${JSON.stringify(privateAlb)}`, "--set", "networkPolicy.enabled=false"])
+      .some(({ kind }) => kind === "Ingress"),
+    true,
+  );
   assert.throws(
-    () => renderPolicy(["--set-json", `ingress=${JSON.stringify(privateAlb)}`]),
+    () => renderPolicy([...passwordAuth, "--set-json", `ingress=${JSON.stringify(privateAlb)}`]),
     (error) => {
       assert.equal(
         error.message,

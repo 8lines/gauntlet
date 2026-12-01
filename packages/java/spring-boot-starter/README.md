@@ -32,6 +32,15 @@ gauntlet:
   idempotency-secret: ${GAUNTLET_IDEMPOTENCY_SECRET}
 ```
 
+Even with `gauntlet.enabled: true`, the adapter stays disabled and answers
+every route with `503` when the process shows a production signal: one of the
+platform environment variables checked by Core, such as `VERCEL_ENV=production`
+or `ENVIRONMENT=prod`, or, specific to this starter, an active Spring profile
+whose name contains a production token, such as `prod`, `production`, `live`
+or `prd`. The starter logs one `ERROR` naming the variable or profile and does
+not fail startup. There is no property that turns this guard off. See the
+[production guard](../README.md#production-guard) for the full rules.
+
 See the [Java SDK guide](../README.md) for registration examples, supported
 schema types, endpoint behavior, cancellation semantics, and the complete
 deployment boundary.

@@ -3,17 +3,14 @@ package dev.eightlines.gauntlet.core.model;
 import dev.eightlines.gauntlet.core.json.JsonObject;
 import dev.eightlines.gauntlet.core.json.JsonValue;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 public record EnvironmentDescriptor(String name, EnvironmentKind kind) {
   private static final String INVALID = "Invalid non-production environment descriptor";
-  private static final Pattern PRODUCTION_TOKEN =
-      Pattern.compile("(^|[._:-])(prod|production|live)($|[._:-])", Pattern.CASE_INSENSITIVE);
 
   public EnvironmentDescriptor {
     try {
       name = ProtocolId.require(name);
-      if (kind == null || PRODUCTION_TOKEN.matcher(name).find()) throw invalid();
+      if (kind == null || ProductionSignal.isProductionName(name)) throw invalid();
     } catch (RuntimeException exception) {
       throw invalid();
     }

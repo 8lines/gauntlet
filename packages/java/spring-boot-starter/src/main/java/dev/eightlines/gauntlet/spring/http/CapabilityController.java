@@ -47,12 +47,15 @@ public final class CapabilityController {
   private final ProblemResponseFactory problems;
   private final CapabilityRunValidator runValidator;
   private final Clock clock;
+  private final AdapterEnabledGate gate;
 
   public CapabilityController(
       SpringCapabilityRegistry capabilities,
       ProblemResponseFactory problems,
       CapabilityRunValidator runValidator,
-      Clock clock) {
+      Clock clock,
+      AdapterEnabledGate gate) {
+    this.gate = gate;
     this.capabilities = capabilities;
     this.problems = problems;
     this.runValidator = runValidator;
@@ -62,6 +65,7 @@ public final class CapabilityController {
   @PostMapping("/runs/{runId}/cancel")
   public ResponseEntity<byte[]> cancel(@PathVariable(name = "runId") String runId)
       throws Exception {
+    gate.requireEnabled();
     var endpoint = capabilities.cancellation();
     if (endpoint.isEmpty())
       return problems.response(capabilities.unavailable(SpringCapabilityRegistry.CANCELLATION));
@@ -79,6 +83,7 @@ public final class CapabilityController {
       @PathVariable(name = "runId") String runId,
       @RequestHeader(name = "Last-Event-ID", required = false) String lastEventId)
       throws Exception {
+    gate.requireEnabled();
     var endpoint = capabilities.events();
     if (endpoint.isEmpty()) {
       throw new SpringAdapterException(capabilities.unavailable(SpringCapabilityRegistry.EVENTS));
@@ -96,6 +101,7 @@ public final class CapabilityController {
   @PostMapping(value = "/uploads", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<byte[]> upload(@RequestPart(name = "file") MultipartFile file)
       throws Exception {
+    gate.requireEnabled();
     var endpoint = capabilities.uploads();
     if (endpoint.isEmpty())
       return problems.response(capabilities.unavailable(SpringCapabilityRegistry.UPLOADS));
@@ -109,6 +115,7 @@ public final class CapabilityController {
       @PathVariable(name = "runId") String runId,
       @PathVariable(name = "artifactId") String artifactId)
       throws Exception {
+    gate.requireEnabled();
     var endpoint = capabilities.sessionLaunch();
     if (endpoint.isEmpty()) {
       return problems.response(capabilities.unavailable(SpringCapabilityRegistry.SESSION_LAUNCH));

@@ -12,6 +12,15 @@ import { createLoginRateLimiter } from "./rate-limit.js";
 
 const MAX_FIELD_LENGTH = 256;
 const LOGIN_KEYS = ["username", "password", "surface"];
+const LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const LOGIN_MAX_KEYS = 10_000;
+
+/** Failed attempts one address may make for one login within the window. */
+export const LOGIN_FAILURES_PER_LOGIN = 10;
+/** Failed attempts one address may make across every login within the window. */
+export const LOGIN_FAILURES_PER_ADDRESS = 50;
+/** Password verifications (scrypt) running at once across all callers; more are refused with 429. */
+export const MAX_CONCURRENT_LOGINS = 8;
 
 type Surface = "dashboard" | "widget";
 
@@ -77,7 +86,9 @@ export function registerAuthRoutes(
   const origin = configuration.publicUrl.origin;
   const usernameRequired = configuration.password.kind === "users";
   const loginFields = usernameRequired ? ["username", "password"] : ["password"];
-  const limiter = createLoginRateLimiter({ limit: 10, windowMs: 5 * 60 * 1000, maxKeys: 10_000 });
+  const perLogin = createLoginRateLimiter({ limit: LOGIN_FAILURES_PER_LOGIN, windowMs: LOGIN_WINDOW_MS, maxKeys: LOGIN_MAX_KEYS });
+  const perAddress = createLoginRateLimiter({ limit: LOGIN_FAILURES_PER_ADDRESS, windowMs: LOGIN_WINDOW_MS, maxKeys: LOGIN_MAX_KEYS });
+  let verifying = 0;
 
   app.get("/api/v1/auth/session", async (request, reply) => {
     const authentication = authenticator.authenticate(request.headers, clock());
@@ -95,18 +106,28 @@ export function registerAuthRoutes(
     if (body === undefined) return sendProblem(reply, INVALID_REQUEST_PROBLEM);
     const now = clock();
     // One key per address and login: a burst of failures blocks that pair only, so the rest of a
-    // team keeps signing in. Behind a reverse proxy every address is the proxy's, and the limit
-    // then applies per login.
-    const key = `${request.ip}|${body.username ?? "shared"}`;
-    const keys = [key];
-    const retryAfter = limiter.blocked(keys, now);
-    if (retryAfter !== undefined) return sendProblem(reply.header("retry-after", String(retryAfter)), RATE_LIMITED_PROBLEM);
-    const session = await authenticator.login(body.username, body.password, now);
-    if (session === undefined) {
-      limiter.fail(keys, now);
-      return sendProblem(reply, INVALID_CREDENTIALS_PROBLEM);
+    // team keeps signing in. A second key per address caps failures across every login, so one
+    // address cannot spray usernames. Behind a reverse proxy every address is the proxy's, and the
+    // limits then apply per login and to the proxy as a whole.
+    const loginKeys = [`${request.ip}|${body.username ?? "shared"}`];
+    const addressKeys = [request.ip];
+    const retryAfter = Math.max(perLogin.blocked(loginKeys, now) ?? 0, perAddress.blocked(addressKeys, now) ?? 0);
+    if (retryAfter > 0) return sendProblem(reply.header("retry-after", String(retryAfter)), RATE_LIMITED_PROBLEM);
+    if (verifying >= MAX_CONCURRENT_LOGINS) return sendProblem(reply.header("retry-after", "1"), RATE_LIMITED_PROBLEM);
+    // Counted as a failure before the verification yields, so parallel attempts cannot all pass
+    // the check above; a success takes the reservation back.
+    perLogin.fail(loginKeys, now);
+    perAddress.fail(addressKeys, now);
+    verifying += 1;
+    let session: Awaited<ReturnType<Authenticator["login"]>>;
+    try {
+      session = await authenticator.login(body.username, body.password, now);
+    } finally {
+      verifying -= 1;
     }
-    limiter.reset(keys);
+    if (session === undefined) return sendProblem(reply, INVALID_CREDENTIALS_PROBLEM);
+    perLogin.reset(loginKeys);
+    perAddress.release(addressKeys, now);
     const attributes = cookieAttributes(body.surface, secure, cookiePath);
     if (attributes !== undefined) {
       reply.header("set-cookie", `${SESSION_COOKIE}=${session.token}; Max-Age=${configuration.sessionTtlSeconds}; ${attributes}`);

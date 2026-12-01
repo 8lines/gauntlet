@@ -35,6 +35,9 @@ service:
 ingress:
   enabled: false
   className: ""
+  # A class other than tailscale or alb renders only when this equals className,
+  # confirming that the class was reviewed as private.
+  reviewedPrivateClass: ""
   annotations: {}
   hosts: []
   tls: []

@@ -28,7 +28,7 @@ public final class RawAdapterPrefixFilter extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
-    return !targetsAdapter(request);
+    return target(request) == null;
   }
 
   @Override
@@ -36,20 +36,23 @@ public final class RawAdapterPrefixFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
     if (!enabled.isEnabled()) {
-      problems.write(
-          response, ProblemResponseFactory.problem("adapter-disabled", "Adapter disabled", 503));
+      problems.write(response, AdapterEnabledGate.disabledProblem());
       return;
     }
 
-    String rawPath = request.getRequestURI();
-    String rawTarget =
-        request.getQueryString() == null ? rawPath : rawPath + "?" + request.getQueryString();
-    Problem routeProblem = RawAdapterTargetPolicy.inspect(rawTarget, request.getMethod());
+    RawAdapterTargetPolicy.AdapterTarget target = target(request);
+    if (target == null) {
+      filterChain.doFilter(request, response);
+      return;
+    }
+    Problem routeProblem =
+        RawAdapterTargetPolicy.inspect(target, request.getQueryString(), request.getMethod());
     if (routeProblem != null) {
       problems.write(response, routeProblem);
       return;
     }
-    String capability = optionalCapability(rawPath);
+    String path = target.handlerPath();
+    String capability = optionalCapability(path);
     if (capability != null && !capabilities.supports(capability)) {
       problems.write(response, capabilities.unavailable(capability));
       return;
@@ -60,7 +63,7 @@ public final class RawAdapterPrefixFilter extends OncePerRequestFilter {
       return;
     }
     filterChain.doFilter(request, response);
-    if (rawPath.endsWith("/events")) disableAsyncTimeout(request);
+    if (path.endsWith("/events")) disableAsyncTimeout(request);
   }
 
   private static void disableAsyncTimeout(HttpServletRequest request) {
@@ -71,10 +74,12 @@ public final class RawAdapterPrefixFilter extends OncePerRequestFilter {
     }
   }
 
-  private static boolean targetsAdapter(HttpServletRequest request) {
-    String raw = request.getRequestURI();
-    String normalized = request.getServletPath();
-    return RawAdapterTargetPolicy.targets(raw) || RawAdapterTargetPolicy.targets(normalized);
+  private static RawAdapterTargetPolicy.AdapterTarget target(HttpServletRequest request) {
+    return RawAdapterTargetPolicy.locate(
+        request.getRequestURI(),
+        request.getContextPath(),
+        request.getServletPath(),
+        request.getPathInfo());
   }
 
   private static String optionalCapability(String path) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EightLines\Gauntlet\SymfonyBundle\Controller\V1;
 
+use EightLines\Gauntlet\SymfonyBundle\Controller\AdapterController;
 use EightLines\Gauntlet\Core\Problem\Problem;
 use EightLines\Gauntlet\SymfonyBundle\Http\CapabilityResponseValidator;
 use EightLines\Gauntlet\SymfonyBundle\Http\ProblemResponseFactory;
@@ -11,7 +12,7 @@ use EightLines\Gauntlet\SymfonyBundle\Http\ProtocolResponseFactory;
 use EightLines\Gauntlet\SymfonyBundle\Run\AdapterRunManager;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class GetRunAction
+final readonly class GetRunAction implements AdapterController
 {
     public function __construct(
         private AdapterRunManager $runs,

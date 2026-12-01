@@ -145,6 +145,7 @@ assert.deepEqual(service.environment, {
   GAUNTLET_MCP_ENABLED: "false",
   GAUNTLET_MCP_ALLOWED_ORIGINS_JSON: "[]",
   GAUNTLET_AUTH_SECRET: "",
+  GAUNTLET_ALLOWED_HOSTS: "",
 });
 
 assert.equal(service.ports.length, 1);
@@ -223,6 +224,7 @@ assert.deepEqual(environmentKeys, [
   "GAUNTLET_MCP_ENABLED",
   "GAUNTLET_MCP_ALLOWED_ORIGINS_JSON",
   "GAUNTLET_AUTH_SECRET",
+  "GAUNTLET_ALLOWED_HOSTS",
 ]);
 
 const buildModel = renderComposeModel([composeFile, buildOverrideFile]);

@@ -78,7 +78,24 @@ env var is a container configuration error. If the `enabled` node itself is
 omitted, the bundle defaults it to false. Either disabled form keeps the
 complete prefix closed with a canonical 503 response, including malformed paths
 and bodies. Enabling the adapter without an application ID, label or acceptable
-secret fails container configuration.
+secret fails container configuration. The bundle's controllers apply the same
+gate themselves, so importing the routes under another prefix does not bypass
+it. An exception that escapes one of them renders the sanitized
+`adapter-internal-error` problem instead of the Symfony error page, also with
+`APP_DEBUG=1`.
+
+`application.environment.name` must not contain a production token: `prod`,
+`prd`, `production` or `live`, optionally followed by digits, as a whole
+segment separated by `.`, `_`, `:` or `-` (so `prd-eu`, `prod1` and `live01`
+are refused, while `product-demo` and `liveness-check` are accepted). An
+enabled adapter also stays disabled, answers the canonical 503 response and
+logs one error through the `logger` service when the process environment
+carries a runtime production signal: `VERCEL_ENV=production`,
+`CONTEXT=production` with `NETLIFY=true`, or a production token in
+`ENVIRONMENT`, `DEPLOY_ENV`, `DEPLOYMENT_ENVIRONMENT`, `RAILWAY_ENVIRONMENT`
+or `RAILWAY_ENVIRONMENT_NAME`. `APP_ENV=prod` and `kernel.environment` are not
+signals, because staging Symfony applications run with them. There is no
+option to turn this guard off.
 
 ## Registering application behavior
 

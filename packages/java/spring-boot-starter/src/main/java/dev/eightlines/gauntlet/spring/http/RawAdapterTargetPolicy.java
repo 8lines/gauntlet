@@ -17,11 +17,50 @@ final class RawAdapterTargetPolicy {
     return isAdapterPath(path);
   }
 
+  /**
+   * Locates the adapter path of a servlet request, or returns {@code null} for host routes.
+   *
+   * <p>The raw request URI includes the context path and, for a path-mapped dispatcher such as
+   * {@code spring.mvc.servlet.path=/api}, the servlet path. The handler path is the
+   * container-normalized path that Spring MVC routes on: the path info under a path mapping, or the
+   * servlet path under the default mapping. A request is an adapter request when any of these views
+   * reaches {@link #PREFIX}, so that the filter cannot be skipped by mounting the adapter below a
+   * context or servlet path or by path parameters that the container strips.
+   */
+  static AdapterTarget locate(
+      String requestUri, String contextPath, String servletPath, String pathInfo) {
+    String raw = requestUri == null ? "" : requestUri;
+    String context = contextPath == null ? "" : contextPath;
+    String servlet = servletPath == null ? "" : servletPath;
+    String handlerPath = pathInfo != null ? pathInfo : servlet;
+    String mount = pathInfo != null ? context + servlet : context;
+    String rawPath = raw.startsWith(mount) ? raw.substring(mount.length()) : raw;
+    boolean adapter =
+        targets(raw)
+            || targets(rawPath)
+            || targets(raw.startsWith(context) ? raw.substring(context.length()) : raw)
+            || isAdapterPath(handlerPath)
+            || isAdapterPath(servlet)
+            || isAdapterPath(servlet + (pathInfo == null ? "" : pathInfo));
+    return adapter ? new AdapterTarget(raw, rawPath, handlerPath) : null;
+  }
+
+  /**
+   * Classifies an adapter request. Any path parameter, and any difference between the raw adapter
+   * path and the path that the container normalized for routing, is an invalid path.
+   */
+  static Problem inspect(AdapterTarget target, String query, String method) {
+    if (target.requestUri().contains(";") || !target.rawPath().equals(target.handlerPath())) {
+      return invalidPath();
+    }
+    return inspect(query == null ? target.rawPath() : target.rawPath() + "?" + query, method);
+  }
+
   static Problem inspect(String target, String method) {
-    if (target == null || !targets(target)) return null;
-    if (!target.startsWith("/")) return invalidPath();
+    if (target == null || !target.startsWith("/")) return invalidPath();
     String path = target.split("[?#]", 2)[0];
     if (!isAdapterPath(path)
+        || target.contains(";")
         || target.contains("?")
         || target.contains("#")
         || target.contains("%")
@@ -118,6 +157,15 @@ final class RawAdapterTargetPolicy {
     }
     return decoded.toString();
   }
+
+  /**
+   * An adapter request as the filter sees it.
+   *
+   * @param requestUri the raw request URI, including any context and servlet path
+   * @param rawPath the raw URI below the context path and a path-mapped servlet path
+   * @param handlerPath the container-normalized path that Spring MVC routes on
+   */
+  record AdapterTarget(String requestUri, String rawPath, String handlerPath) {}
 
   private static Problem invalidPath() {
     return ProblemResponseFactory.problem("invalid-path", "Invalid path", 400);

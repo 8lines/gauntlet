@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { createApp } from "../src/app.js";
+import { createApp, DASHBOARD_CONTENT_SECURITY_POLICY } from "../src/app.js";
 import { fakeTarget } from "./support/fake-adapter.js";
 import { serverEnvironment } from "./support/environment.js";
 
@@ -73,7 +73,7 @@ test("serves root, hashed assets, and extensionless browser routes", async () =>
       assert.equal(root.statusCode, 200);
       assert.equal(root.body, INDEX);
       assert.match(String(root.headers["content-type"]), /^text\/html/);
-      assert.equal(root.headers["content-security-policy"], "frame-ancestors 'none'");
+      assert.equal(root.headers["content-security-policy"], DASHBOARD_CONTENT_SECURITY_POLICY);
 
       const route = await app.inject({
         method: "GET",
@@ -82,7 +82,7 @@ test("serves root, hashed assets, and extensionless browser routes", async () =>
       });
       assert.equal(route.statusCode, 200);
       assert.equal(route.body, INDEX);
-      assert.equal(route.headers["content-security-policy"], "frame-ancestors 'none'");
+      assert.equal(route.headers["content-security-policy"], DASHBOARD_CONTENT_SECURITY_POLICY);
 
       const asset = await app.inject({ method: "GET", url: "/assets/app-abc12345.js" });
       assert.equal(asset.statusCode, 200);

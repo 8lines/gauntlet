@@ -95,6 +95,48 @@
       "expected": false
     },
     {
+      "id": "manifest.environment.production-name-prd",
+      "predicate": "manifest",
+      "precondition": "envelope-valid",
+      "document": {
+        "source": "manifest",
+        "patches": [
+          {
+            "op": "replace",
+            "path": "/application/environment/name",
+            "value": "acme-prd"
+          }
+        ],
+        "revision": {
+          "mode": "set",
+          "value": "sha256:9fc9a56e2b826d2b19fd0c724842b90e96c92c555cef3c3193535ace24e80987",
+          "expect": "match"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "manifest.environment.production-name-numbered",
+      "predicate": "manifest",
+      "precondition": "envelope-valid",
+      "document": {
+        "source": "manifest",
+        "patches": [
+          {
+            "op": "replace",
+            "path": "/application/environment/name",
+            "value": "acme-live01"
+          }
+        ],
+        "revision": {
+          "mode": "set",
+          "value": "sha256:519431df1969a6031a387917952b54bec68e8257d4abf75b57e88a9203ffe5e8",
+          "expect": "match"
+        }
+      },
+      "expected": false
+    },
+    {
       "id": "manifest.feature.duplicate-id",
       "predicate": "manifest",
       "precondition": "envelope-valid",

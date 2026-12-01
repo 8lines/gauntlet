@@ -513,14 +513,11 @@ export function createHelmNotesProjection(...args) {
   }
 }
 
-export function renderNotes(...args) {
-  if (args.length !== 0) {
-    throw new TypeError("Helm NOTES renderer does not accept options");
-  }
+function renderProjectedNotes(input) {
   const projection = createHelmNotesProjection();
   try {
     const projectedHelm = createHelmRunner({ mountedRepositoryRoot: projection.root });
-    const output = projectedHelm([
+    const args = [
       "install",
       "gauntlet",
       helmChart,
@@ -530,9 +527,27 @@ export function renderNotes(...args) {
       "--output=json",
       "-f",
       stagingValues,
-    ]);
+    ];
+    const output = input === undefined
+      ? projectedHelm(args)
+      : projectedHelm([...args, "-f", "-"], 0, { input });
     return parseHelmInstallNotes(output);
   } finally {
     projection.dispose();
   }
+}
+
+export function renderNotes(...args) {
+  if (args.length !== 0) {
+    throw new TypeError("Helm NOTES renderer does not accept options");
+  }
+  return renderProjectedNotes();
+}
+
+// Renders NOTES for the staging values overlaid with one YAML document from stdin.
+export function renderNotesWithValues(...args) {
+  if (args.length !== 1 || typeof args[0] !== "string") {
+    throw new TypeError("Helm NOTES renderer accepts exactly one YAML values string");
+  }
+  return renderProjectedNotes(args[0]);
 }

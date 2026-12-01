@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EightLines\Gauntlet\SymfonyBundle\Controller\V1;
 
+use EightLines\Gauntlet\SymfonyBundle\Controller\AdapterController;
 use EightLines\Gauntlet\Core\Json\JsonOwnership;
 use EightLines\Gauntlet\Core\Problem\Problem;
 use EightLines\Gauntlet\Core\Schema\SchemaValidator;
@@ -17,7 +18,7 @@ use EightLines\Gauntlet\SymfonyBundle\Registry\SymfonyDataSourceRegistry;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class ResolveDataSourceAction
+final readonly class ResolveDataSourceAction implements AdapterController
 {
     public function __construct(
         private SymfonyDataSourceRegistry $sources,

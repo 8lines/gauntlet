@@ -48,6 +48,85 @@ class RawAdapterPrefixFilterTest {
     assertThat(result.chainCalled()).isFalse();
   }
 
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("mountedDisabledTargets")
+  void disabledGateWinsForAdapterTargetsBehindAContextOrServletPath(
+      String name, String contextPath, String requestUri, String servletPath, String pathInfo)
+      throws Exception {
+    FilterResult result =
+        invoke(false, "GET", contextPath, requestUri, servletPath, pathInfo, null);
+
+    assertThat(result.response().getStatus()).as(name).isEqualTo(503);
+    assertThat(result.response().getContentAsString())
+        .contains("urn:gauntlet:problem:adapter-disabled");
+    assertThat(result.chainCalled()).isFalse();
+  }
+
+  @Test
+  void canonicalChecksApplyToTheAdapterPathWithinAContextAndServletPath() throws Exception {
+    FilterResult wrongMethod =
+        invoke(
+            true, "POST", "/ctx", "/ctx/api/_gauntlet/v1/manifest", "/api", path("manifest"), null);
+    FilterResult query =
+        invoke(
+            true, "GET", "/ctx", "/ctx/api/_gauntlet/v1/manifest", "/api", path("manifest"), "x=1");
+    FilterResult unknown =
+        invoke(true, "GET", "", "/api/_gauntlet/v1/unknown", "/api", path("unknown"), null);
+    FilterResult canonical =
+        invoke(
+            true, "GET", "/ctx", "/ctx/api/_gauntlet/v1/manifest", "/api", path("manifest"), null);
+    FilterResult rootServlet =
+        invoke(true, "POST", "/ctx", "/ctx/_gauntlet/v1/manifest", path("manifest"), null, null);
+
+    assertThat(wrongMethod.response().getStatus()).isEqualTo(405);
+    assertThat(query.response().getStatus()).isEqualTo(400);
+    assertThat(unknown.response().getStatus()).isEqualTo(404);
+    assertThat(rootServlet.response().getStatus()).isEqualTo(405);
+    assertThat(canonical.chainCalled()).isTrue();
+    assertThat(canonical.response().getStatus()).isEqualTo(200);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("pathParameterTargets")
+  void pathParametersAndRawNormalizedMismatchesAreInvalid(
+      String name, String contextPath, String requestUri, String servletPath, String pathInfo)
+      throws Exception {
+    FilterResult result = invoke(true, "GET", contextPath, requestUri, servletPath, pathInfo, null);
+
+    assertThat(result.response().getStatus()).as(name).isEqualTo(400);
+    assertThat(result.response().getContentAsString())
+        .contains("urn:gauntlet:problem:invalid-path");
+    assertThat(result.chainCalled()).isFalse();
+  }
+
+  static Stream<Arguments> mountedDisabledTargets() {
+    return Stream.of(
+        Arguments.of("servlet path", "", "/api/_gauntlet/v1/health", "/api", path("health")),
+        Arguments.of(
+            "context and servlet path",
+            "/ctx",
+            "/ctx/api/_gauntlet/v1/health",
+            "/api",
+            path("health")),
+        Arguments.of("context path", "/ctx", "/ctx/_gauntlet/v1/health", path("health"), null),
+        Arguments.of(
+            "path parameter on the prefix", "", "/_gauntlet;x/v1/health", path("health"), null));
+  }
+
+  static Stream<Arguments> pathParameterTargets() {
+    return Stream.of(
+        Arguments.of("prefix segment", "", "/_gauntlet;x/v1/health", path("health"), null),
+        Arguments.of("version segment", "", "/_gauntlet/v1;x/health", path("health"), null),
+        Arguments.of("last segment", "", "/_gauntlet/v1/health;x", path("health"), null),
+        Arguments.of("empty parameter", "", "/_gauntlet/v1/health;", path("health"), null),
+        Arguments.of(
+            "servlet path segment", "", "/api;x/_gauntlet/v1/health", "/api", path("health")),
+        Arguments.of(
+            "context path segment", "/ctx", "/ctx;x/_gauntlet/v1/health", path("health"), null),
+        Arguments.of(
+            "raw and normalized differ", "", "/_gauntlet/v1/manifest", path("health"), null));
+  }
+
   @Test
   void wrongMethodSafeUnknownRouteAndHostRouteRemainDistinct() throws Exception {
     assertThat(
@@ -213,6 +292,18 @@ class RawAdapterPrefixFilterTest {
   private static FilterResult invoke(
       boolean enabled, String method, String rawPath, String servletPath, String query)
       throws Exception {
+    return invoke(enabled, method, "", rawPath, servletPath, null, query);
+  }
+
+  private static FilterResult invoke(
+      boolean enabled,
+      String method,
+      String contextPath,
+      String rawPath,
+      String servletPath,
+      String pathInfo,
+      String query)
+      throws Exception {
     var properties =
         new GauntletProperties(
             enabled,
@@ -227,8 +318,10 @@ class RawAdapterPrefixFilterTest {
         new RawAdapterPrefixFilter(
             new AdapterEnabledGate(properties), capabilities, new ProblemResponseFactory());
     var request = new MockHttpServletRequest(method, rawPath);
+    request.setContextPath(contextPath);
     request.setRequestURI(rawPath);
     request.setServletPath(servletPath);
+    request.setPathInfo(pathInfo);
     request.setQueryString(query);
     var response = new MockHttpServletResponse();
     var called = new AtomicBoolean();

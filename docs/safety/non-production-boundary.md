@@ -9,7 +9,10 @@ sandbox environments. Production enablement is not a configuration option.
 The boundary has independent layers:
 
 1. The adapter package defaults to disabled and refuses a production-like
-   environment before application handlers are reachable.
+   environment before application handlers are reachable. An enabled adapter
+   also stays disabled when the process environment carries a
+   [production signal](hardening.md#production-signals), such as
+   `VERCEL_ENV=production` or an active Spring `prod` profile.
 2. The adapter manifest declares a structured environment name and kind.
 3. The control-plane configuration declares its own environment and an exact
    `expectedEnvironment` for every target.
@@ -23,6 +26,10 @@ The boundary has independent layers:
 7. Every operation is an allow-listed handler with typed input and truthful
    impact, confirmation, dry-run, idempotency, timeout, cancellation, and
    concurrency declarations.
+
+The [preflight check](hardening.md#preflight-check), the Compose start gate
+and the Helm render guards check the deployment side of these layers before
+Gauntlet is exposed.
 
 No single layer proves infrastructure identity. A process can be given false
 metadata, DNS can point at the wrong service, and a private network can contain
@@ -46,7 +53,9 @@ the Gauntlet dashboard, API, and MCP endpoint; adapter routes must still stay
 internal and denied by every public ingress. Gauntlet being open source does
 not make a public deployment safe. MCP Origin
 validation narrows accepted browser-origin requests but does not identify or
-authorize a user. Keep sensitive authorization
+authorize a user. A private address does not protect against a malicious page
+in a tester's own browser: refuse cross-site requests (Gauntlet does in every
+authentication mode) and set `GAUNTLET_ALLOWED_HOSTS` against DNS rebinding. Keep sensitive authorization
 and domain checks in the target application. Never send reusable credentials,
 session cookies, API tokens, or secret input values to logs, manifests,
 operation revisions, idempotency storage, results, or URLs.

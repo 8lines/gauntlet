@@ -181,11 +181,37 @@ not expose arbitrary application endpoints. Place that prefix behind
 internal-only ingress or network policy and add environment-appropriate access
 control outside this starter. Do not deploy or enable it for production.
 
+### Production guard
+
+`application.environment.name` must not contain a production token: Core
+refuses any name matching `(^|[._:-])(prod|prd|production|live)[0-9]*($|[._:-])`
+case-insensitively, so `prod`, `acme-prd`, `eu:live` and `acme-prod2` fail
+startup while `product-demo` and `liveness-check` are accepted.
+
+An adapter with `gauntlet.enabled=true` also stays disabled, and answers every
+route with the disabled `503`, when the process shows a production signal.
+`ProductionSignal.find` in Core checks, in order, `VERCEL_ENV=production`,
+`CONTEXT=production` when `NETLIFY=true`, and a production token in
+`ENVIRONMENT`, `DEPLOY_ENV`, `DEPLOYMENT_ENVIRONMENT`, `RAILWAY_ENVIRONMENT` or
+`RAILWAY_ENVIRONMENT_NAME`. `NODE_ENV` and `APP_ENV` are not signals. The
+starter adds one Spring-only signal: an active Spring profile whose name contains
+a production token, such as `prod`, `production`, `live` or `prd`. The starter
+logs one `ERROR` naming the variable or profile and keeps the application
+running. There is no property that turns the guard off.
+
+The disabled state does not depend on the filter below: every Gauntlet handler
+checks it as well. JSON bodies are read with a 4 MiB bound, so a chunked body
+without `Content-Length` is refused with `413` once it crosses the limit.
+
 ### Raw request-target boundary
 
 The highest-precedence servlet filter applies disabled `503`, path/method
 validation, and optional-capability checks before Spring MVC and multipart/body
 handling, but only after the servlet container has accepted the request target.
+It evaluates the adapter path below the context path and a path-mapped
+dispatcher such as `spring.mvc.servlet.path=/api`, and refuses any `;` path
+parameter, or any difference between the raw and the container-normalized
+adapter path, as `invalid-path`.
 Default Tomcat rejects some malformed percent escapes, encoded slashes,
 backslashes, and inconsistent absolute-form `Host` targets before any servlet
 filter can run. Those connector-owned failures can therefore be container

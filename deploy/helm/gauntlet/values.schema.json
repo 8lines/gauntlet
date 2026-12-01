@@ -194,6 +194,16 @@
             }
           ]
         },
+        "reviewedPrivateClass": {
+          "oneOf": [
+            {
+              "const": ""
+            },
+            {
+              "$ref": "#/definitions/dnsSubdomain"
+            }
+          ]
+        },
         "annotations": {
           "$ref": "#/definitions/annotations"
         },

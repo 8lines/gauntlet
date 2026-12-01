@@ -35,7 +35,7 @@
     {
       "path": "packages/protocol/src",
       "excludedTopLevel": [],
-      "sha256": "5e700d7a9e05ffba12093e116196b8efadf7e8986302087f34e98a251ace65b0"
+      "sha256": "8f53ada2b2cdfdabb6e5d4f21ddcfaa7d30278a5fab681782a235cb43b78d3d8"
     },
     {
       "path": "packages/typescript/core/src",

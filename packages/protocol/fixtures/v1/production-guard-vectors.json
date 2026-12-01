@@ -1,0 +1,71 @@
+{
+  "description": "Language-neutral vectors for the non-production guard. environmentNames covers the declared application.environment.name check. productionSignals covers the runtime platform check that every official SDK applies before an enabled adapter serves a request: when any rule matches, the adapter stays disabled.",
+  "productionPattern": "(^|[._:-])(prod|prd|production|live)[0-9]*($|[._:-])",
+  "environmentNames": {
+    "rejected": [
+      "prod",
+      "PROD",
+      "production",
+      "live",
+      "acme-prod-eu",
+      "billing.production",
+      "eu:live",
+      "prd",
+      "prd-eu",
+      "prod1",
+      "prod01",
+      "acme-prod2",
+      "production2",
+      "live01",
+      "pre-prod"
+    ],
+    "accepted": [
+      "staging",
+      "acme-staging",
+      "qa",
+      "dev",
+      "preview-42",
+      "sandbox",
+      "uat-eu",
+      "product-demo",
+      "liveness-check",
+      "prodigy",
+      "reproduce",
+      "delivery",
+      "proddy-test"
+    ]
+  },
+  "productionSignals": {
+    "rules": [
+      { "variable": "VERCEL_ENV", "equals": "production" },
+      { "variable": "CONTEXT", "equals": "production", "when": { "variable": "NETLIFY", "equals": "true" } },
+      { "variable": "ENVIRONMENT", "matchesProductionPattern": true },
+      { "variable": "DEPLOY_ENV", "matchesProductionPattern": true },
+      { "variable": "DEPLOYMENT_ENVIRONMENT", "matchesProductionPattern": true },
+      { "variable": "RAILWAY_ENVIRONMENT", "matchesProductionPattern": true },
+      { "variable": "RAILWAY_ENVIRONMENT_NAME", "matchesProductionPattern": true }
+    ],
+    "notSignals": [
+      "NODE_ENV and APP_ENV are not production signals: Next.js, Symfony and most Node.js staging deployments run with NODE_ENV=production or APP_ENV=prod."
+    ],
+    "cases": [
+      { "id": "empty", "env": {}, "production": false },
+      { "id": "vercel-production", "env": { "VERCEL_ENV": "production" }, "production": true, "variable": "VERCEL_ENV" },
+      { "id": "vercel-preview", "env": { "VERCEL_ENV": "preview" }, "production": false },
+      { "id": "netlify-production", "env": { "NETLIFY": "true", "CONTEXT": "production" }, "production": true, "variable": "CONTEXT" },
+      { "id": "netlify-deploy-preview", "env": { "NETLIFY": "true", "CONTEXT": "deploy-preview" }, "production": false },
+      { "id": "context-without-netlify", "env": { "CONTEXT": "production" }, "production": false },
+      { "id": "environment-prod", "env": { "ENVIRONMENT": "prod" }, "production": true, "variable": "ENVIRONMENT" },
+      { "id": "environment-staging", "env": { "ENVIRONMENT": "staging" }, "production": false },
+      { "id": "deploy-env-prd", "env": { "DEPLOY_ENV": "eu-prd" }, "production": true, "variable": "DEPLOY_ENV" },
+      { "id": "deployment-environment-production", "env": { "DEPLOYMENT_ENVIRONMENT": "Production" }, "production": true, "variable": "DEPLOYMENT_ENVIRONMENT" },
+      { "id": "railway-production", "env": { "RAILWAY_ENVIRONMENT_NAME": "production" }, "production": true, "variable": "RAILWAY_ENVIRONMENT_NAME" },
+      { "id": "railway-legacy-production", "env": { "RAILWAY_ENVIRONMENT": "production" }, "production": true, "variable": "RAILWAY_ENVIRONMENT" },
+      { "id": "railway-staging", "env": { "RAILWAY_ENVIRONMENT_NAME": "staging" }, "production": false },
+      { "id": "node-env-production-is-not-a-signal", "env": { "NODE_ENV": "production" }, "production": false },
+      { "id": "app-env-prod-is-not-a-signal", "env": { "APP_ENV": "prod" }, "production": false },
+      { "id": "empty-value", "env": { "ENVIRONMENT": "" }, "production": false },
+      { "id": "first-rule-wins", "env": { "VERCEL_ENV": "production", "ENVIRONMENT": "prod" }, "production": true, "variable": "VERCEL_ENV" }
+    ]
+  }
+}

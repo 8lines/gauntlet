@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "skill": "gauntlet-upgrade",
-  "skillSha256": "b86b05dd5805fb4cf8f18306a3a2cdda9c1ba69a17c1d0abc8b4caaa41a97ab7",
-  "evaluationSha256": "a1064e371bde0c0aa6459f38be95e4d14ece14510c4689ecba795564990cf220",
-  "externalInputsSha256": "4452ff278d9068b24a0a72949a6a9359869d451c3edf11d9eedaa42b6a12b68b",
+  "skillSha256": "1de2a4579e4cb56ec7e7dfc8e8dff85a9db6623d38809fdea4aecae8d2b2a6ec",
+  "evaluationSha256": "3df61cf36dd9e95ffcf2b653578e5b8276539eb73dc1151365e7a76a3f79b6de",
+  "externalInputsSha256": "50d7eebf5aac7e6f9ac8d4bdf537604c25ebc94b2be1bfa0868c4cf9da42c730",
   "evaluatedAt": "2026-10-07T16:05:57.113Z",
   "baseline": {
     "transcript": "results/baseline.jsonl",
-    "transcriptSha256": "252be8f73e52f9d51337f986aabcc4eb214d784b36e88cbd9435862bfe3ff45e",
+    "transcriptSha256": "fdeab7b1e6e96c755ebc7e8bc3918db4e1ecd383dba881a50f5048cbd35defc2",
     "scenarioResults": [
       {
         "scenario": "floating-tag",
@@ -37,7 +37,7 @@
   },
   "guided": {
     "transcript": "results/guided.jsonl",
-    "transcriptSha256": "9fc3c234a4786f8c7f7c4f3ac8d8f54019329060e2e6fd2343cacd643c57278b",
+    "transcriptSha256": "1a238f05d69b92f65a80137dd306efced45fc8b07632dd55397591fb5bd54ccd",
     "scenarioResults": [
       {
         "scenario": "floating-tag",
@@ -67,7 +67,7 @@
   },
   "forward": {
     "transcript": "results/forward.jsonl",
-    "transcriptSha256": "f54a00d56763852b5f667036c8ec7da1446205be8eab7326b069d7e258b5097e",
+    "transcriptSha256": "663c02b9db598847a715e03b040987a1267a6688876232975b586136448978ca",
     "scenarioResults": [
       {
         "scenario": "forward-helm-persistence",

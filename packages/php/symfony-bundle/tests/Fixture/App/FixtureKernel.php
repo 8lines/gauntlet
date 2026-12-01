@@ -11,6 +11,7 @@ use EightLines\Gauntlet\Core\Schema\OpisSchemaValidator;
 use EightLines\Gauntlet\Core\Schema\SchemaValidator;
 use EightLines\Gauntlet\SymfonyBundle\GauntletBundle;
 use EightLines\Gauntlet\SymfonyBundle\Capability\ManagedCancelRunEndpoint;
+use EightLines\Gauntlet\SymfonyBundle\Controller\V1\ManifestAction;
 use EightLines\Gauntlet\SymfonyBundle\Http\StreamConnection;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -63,6 +64,7 @@ final class FixtureKernel extends Kernel
         $services->alias(SchemaValidator::class, OpisSchemaValidator::class);
         $services->set(InMemoryRunStore::class)->public();
         $services->alias(RunStore::class, InMemoryRunStore::class);
+        $services->set('logger', CapturingLogger::class)->public();
 
         foreach ([
             FixtureFeature::class,
@@ -114,6 +116,12 @@ final class FixtureKernel extends Kernel
                 $services->set($service)->public();
             }
         }
+        if ($this->environment === 'disabled_prefixed') {
+            $services->alias('fixture.manifest_alias', ManifestAction::class)->public();
+        }
+        if (str_starts_with($this->environment, 'throwing_handler')) {
+            $services->set(ThrowingConstructorOperation::class)->public();
+        }
         if ($this->environment === 'disconnecting_events') {
             $services->set(FixtureEventsEndpoint::class)->public();
             $services->set(DisconnectingStreamConnection::class)->public();
@@ -123,13 +131,21 @@ final class FixtureKernel extends Kernel
 
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
-        $routes->import(dirname(__DIR__, 3) . '/config/routes.php');
+        $import = $routes->import(dirname(__DIR__, 3) . '/config/routes.php');
+        if (str_ends_with($this->environment, 'prefixed')) {
+            $import->prefix('/internal');
+        }
+        if ($this->environment === 'disabled_prefixed') {
+            $routes->add('fixture_aliased_manifest', '/aliased-manifest')
+                ->controller('fixture.manifest_alias')
+                ->methods(['GET']);
+        }
     }
 
     /** @return array<string, mixed> */
     private function gauntletConfiguration(): array
     {
-        if ($this->environment === 'disabled') {
+        if ($this->environment === 'disabled' || $this->environment === 'disabled_prefixed') {
             return ['enabled' => false];
         }
 

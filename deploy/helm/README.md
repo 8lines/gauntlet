@@ -14,12 +14,18 @@ version as shown below.
 
 ## Safety boundary
 
-Gauntlet v0.1 has no authentication. A private address, VPN, TLS certificate,
-Ingress, or NetworkPolicy is not authentication or authorization. Give access
-only to trusted testers through an independently administered private boundary
-or an authenticating reverse proxy (for example basic authentication or SSO) in
-front of the dashboard, and keep every adapter API off public routes. The chart
-and image are public; that does not make a public deployment safe.
+Authentication is off by default: with `config.auth` unset, anyone who can
+reach the Service can use the dashboard, and with the default
+`networkPolicy.enabled: false` that is every Pod in the cluster. The install
+NOTES print a warning in that case. Password authentication
+(`config.auth.mode: password`) identifies testers, and the chart requires it
+for every Ingress class except `tailscale`. A private address, VPN, TLS
+certificate, Ingress, or NetworkPolicy is not authentication or authorization.
+Give access only to trusted testers through an independently administered
+private boundary, with password authentication or an authenticating reverse
+proxy (for example basic authentication or SSO) in front of the dashboard, and
+keep every adapter API off public routes. The chart and image are public; that
+does not make a public deployment safe.
 
 The control plane checks declared environment metadata, but metadata cannot
 prove the physical environment. Gauntlet and every application adapter must
@@ -87,6 +93,7 @@ service:
 ingress:
   enabled: false
   className: ""
+  reviewedPrivateClass: ""
   annotations: {}
   hosts: []
   tls: []
@@ -194,6 +201,7 @@ config:
 ingress:
   enabled: true
   className: traefik
+  reviewedPrivateClass: traefik
   annotations: {}
   hosts:
     - host: qa.example
@@ -386,7 +394,17 @@ Ingress controller, issue a certificate, configure DNS, or configure upstream
 firewalls. For Tailscale, separately audit the operator and Tailscale ACL; Funnel
 is forbidden because it creates public exposure. ALB mode requires an internal,
 IP-target ALB and canonical bounded RFC1918 source CIDRs, but those annotations
-still require infrastructure review.
+still require infrastructure review. The ALB example terminates TLS on an
+HTTPS-only listener with an ACM certificate and enables password authentication.
+
+The chart can only check the `tailscale` and `alb` classes. Any other
+`ingress.className` (for example `nginx`, `traefik` or `gce`) fails to render
+unless `ingress.reviewedPrivateClass` is set to exactly the same class name,
+which records that an operator reviewed the class and its controller as
+private. The value defaults to `""`, applies even while the Ingress is
+disabled, and has no wildcard. Separately, an enabled Ingress of any class
+except `tailscale` fails to render unless `config.auth.mode: password` is set,
+because a load balancer or reverse proxy route reaches beyond the cluster.
 
 [`examples/acme-network-policy-values.yaml`](examples/acme-network-policy-values.yaml)
 shows strict selector-only ingress and egress. Enable it only with a CNI that

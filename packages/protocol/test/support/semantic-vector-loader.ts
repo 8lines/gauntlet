@@ -537,7 +537,7 @@ function assemblePresetOperation(
 function assertGlobalIntegrity(loaded: LoadedSemanticVectors): void {
   const { artifact } = loaded;
   const presetCount = artifact.presetSuites.reduce((count, suite) => count + suite.cases.length, 0);
-  if (artifact.documentVectors.length !== 56 || presetCount !== 54 || artifact.workloads.length !== 7) {
+  if (artifact.documentVectors.length !== 58 || presetCount !== 54 || artifact.workloads.length !== 7) {
     invalid("artifact");
   }
 
@@ -548,7 +548,7 @@ function assertGlobalIntegrity(loaded: LoadedSemanticVectors): void {
     )),
     ...artifact.workloads.map(({ id }) => id),
   ];
-  if (ids.some((id) => !SAFE_ID.test(id)) || new Set(ids).size !== 117) invalid("artifact");
+  if (ids.some((id) => !SAFE_ID.test(id)) || new Set(ids).size !== 119) invalid("artifact");
   const mismatchIds: string[] = [];
   for (const vector of artifact.documentVectors) {
     materializeDocumentVector(loaded, vector);

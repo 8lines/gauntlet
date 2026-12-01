@@ -171,7 +171,7 @@ test("the shared semantic-vector artifact is schema-valid, source-bound, and com
     inputNodeWeight: 64,
     routeCountSaturation: 2,
   });
-  assert.equal(artifact.documentVectors.length, 56);
+  assert.equal(artifact.documentVectors.length, 58);
   assert.equal(
     artifact.presetSuites.reduce((count, suite) => count + suite.cases.length, 0),
     54,
@@ -195,6 +195,8 @@ test("the shared semantic-vector artifact is schema-valid, source-bound, and com
     ),
     {
       "manifest.environment.production-name": "sha256:17cdb4ab5503ff283fcf903e935a354d31359816be062e4642b67e8f37b00905",
+      "manifest.environment.production-name-prd": "sha256:9fc9a56e2b826d2b19fd0c724842b90e96c92c555cef3c3193535ace24e80987",
+      "manifest.environment.production-name-numbered": "sha256:519431df1969a6031a387917952b54bec68e8257d4abf75b57e88a9203ffe5e8",
       "manifest.feature.duplicate-id": "sha256:1af339c5bc592a50c5e08598bd98b564a7d93e119ddfede9d387081c8451a9b5",
       "manifest.feature.missing-parent": "sha256:007e885c3605b330ff9f994d939168be276bd92ec354c34469947f0e6b012e91",
       "manifest.feature.cycle": "sha256:e6dd41353db7859353b6870563f6b14070692541b3887835e6dd06b13b5fb396",
@@ -620,7 +622,7 @@ test("semantic-vector bytes, checkout policy, and globally expanded IDs are port
     )),
     ...artifact.workloads.map(({ id }) => id),
   ];
-  assert.equal(new Set(ids).size, 117);
+  assert.equal(new Set(ids).size, 119);
 
   const fixturePaths = (await readdir(fixtures))
     .filter((name) => name.endsWith(".json"))
@@ -640,7 +642,7 @@ test("semantic-vector bytes, checkout policy, and globally expanded IDs are port
   assert.equal(attributes.size, fixturePaths.length);
 });
 
-test("all 56 document vectors preserve independent preconditions and revision relationships", async () => {
+test("all 58 document vectors preserve independent preconditions and revision relationships", async () => {
   const loaded = await loadSemanticVectors();
   const validators = await endpointValidators();
 
@@ -794,6 +796,7 @@ node --input-type=module -e '
     const expected = new Map([
       ["@8lines/gauntlet-protocol/fixtures/v1/adapter-semantic-vectors.json", "fixtures/v1/adapter-semantic-vectors.json"],
       ["@8lines/gauntlet-protocol/fixtures/v1/adapter-semantic-vectors.schema.json", "fixtures/v1/adapter-semantic-vectors.schema.json"],
+      ["@8lines/gauntlet-protocol/fixtures/v1/production-guard-vectors.json", "fixtures/v1/production-guard-vectors.json"],
     ]);
     for (const [specifier, expectedPath] of expected) {
       const resolvedPath = await realpath(fileURLToPath(import.meta.resolve(specifier)));

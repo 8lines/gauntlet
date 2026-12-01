@@ -4,10 +4,12 @@ These files are narrow ingress overlays. Apply one of them after a complete,
 environment-specific values file such as `deploy/helm/ci/staging-values.yaml`.
 They do not contain the required Gauntlet instance or adapter configuration.
 
-Gauntlet v0.1 has no authentication. A private route, TLS certificate, VPN,
-or tailnet does not authenticate a caller. Keep the dashboard and adapter APIs
-outside public ingress, and independently enforce firewall rules, identity-aware
-access policy, and least-privilege network access.
+Every ingress class except `tailscale` requires password authentication
+(`config.auth.mode: password`); the chart refuses to render it otherwise. A
+private route, TLS certificate, VPN, or tailnet does not authenticate a caller.
+Keep the dashboard and adapter APIs outside public ingress, and independently
+enforce firewall rules, identity-aware access policy, and least-privilege
+network access.
 
 ## Private ALB
 
@@ -22,8 +24,15 @@ different source range requires a separately reviewed chart change; do not
 weaken this check in a values overlay. Internet-facing ALBs, public frontend
 NLBs, and frontend EIP allocations are also rejected.
 
+The example listens on HTTPS only (`listen-ports`) and terminates TLS with the
+ACM certificate named by `certificate-arn`; replace the example ARN with the
+reviewed certificate for the host. It also enables password authentication
+with a signing secret from the `gauntlet-auth` Secret: create that Secret
+through the platform's secret manager and replace the placeholder hash with
+the output of the image's `hash-password` command.
+
 The chart does not install or configure the AWS Load Balancer Controller, DNS,
-certificates, security groups, or authentication. Those remain external operator
+certificates, security groups, or identity providers. Those remain external operator
 responsibilities. Audit every additional annotation against the controller
 version and the environment's actual network boundary.
 
@@ -39,8 +48,10 @@ annotation value is the string `false`; do not publish this service with Funnel.
 ## Other controllers
 
 The generic chart shape can target another explicitly named ingress class, but
-the chart cannot prove that an arbitrary controller is private. Treat such an
-overlay as untrusted until its routes, source allow-list, TLS handling, and
-public-ingress denial have been independently reviewed and tested.
+the chart cannot prove that an arbitrary controller is private. Such a class
+renders only when `ingress.reviewedPrivateClass` equals `ingress.className`
+exactly and password authentication is enabled. Set the review value only after
+its routes, source allow-list, TLS handling, and public-ingress denial have been
+independently reviewed and tested.
 
 [Documentation index](../../../docs/README.md)

@@ -135,8 +135,9 @@ public class GauntletAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
-  public AdapterEnabledGate gauntletEnabledGate(GauntletProperties properties) {
-    return new AdapterEnabledGate(properties);
+  public AdapterEnabledGate gauntletEnabledGate(
+      GauntletProperties properties, Environment environment) {
+    return new AdapterEnabledGate(properties, environment);
   }
 
   @Bean

@@ -2,11 +2,12 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { FastifyInstance } from "fastify";
-import { createApp } from "./app.js";
+import { createApp, type CreateAppOptions } from "./app.js";
 import { decodeAuthSecret } from "./auth/secret.js";
 import { parseBasePath } from "./base-path.js";
 import { validateMcpOptions, type McpOptions } from "./mcp.js";
-import { loadServerConfiguration } from "./config.js";
+import { loadServerConfiguration, type ServerConfiguration } from "./config.js";
+import { parseAllowedHosts } from "./request-security.js";
 
 export interface ListenAddress {
   readonly host: string;
@@ -66,6 +67,16 @@ export function mcpConfiguration(environment: Readonly<Record<string, string | u
   }
 }
 
+/**
+ * `GAUNTLET_ALLOWED_HOSTS` as validated entries, or undefined when it is unset or blank. A
+ * malformed value fails startup without being echoed.
+ */
+export function allowedHostsConfiguration(
+  environment: Readonly<Record<string, string | undefined>>,
+): readonly string[] | undefined {
+  return parseAllowedHosts(ownEnvironmentString(environment, "GAUNTLET_ALLOWED_HOSTS"));
+}
+
 let authDisabledWarningEmitted = false;
 
 function emitAuthDisabledWarning(): void {
@@ -117,18 +128,29 @@ export function authSecret(environment: Readonly<Record<string, string | undefin
   return value === undefined ? undefined : decodeAuthSecret(value);
 }
 
-export async function createConfiguredApp(
+export interface ConfiguredServer {
+  /** The validated configuration file (or legacy environment) document. */
+  readonly configuration: ServerConfiguration;
+  /** Exactly what `createConfiguredApp` passes to `createApp`. */
+  readonly options: CreateAppOptions;
+}
+
+/**
+ * Loads and validates the configuration and every environment variable the server reads, without
+ * constructing the HTTP application or emitting startup warnings. Shared by the server and the
+ * preflight check, so both see the same configuration.
+ */
+export async function loadConfiguredServer(
   environment: Readonly<Record<string, string | undefined>>,
   dependencies: ConfiguredAppDependencies = {},
-): Promise<FastifyInstance> {
+): Promise<ConfiguredServer> {
   const configuration = await loadServerConfiguration(environment, dependencies.readConfig ?? readFile);
   const dashboardDir = ownEnvironmentString(environment, "GAUNTLET_DASHBOARD_DIR");
   const widgetDir = ownEnvironmentString(environment, "GAUNTLET_WIDGET_DIR");
   const dataDir = ownEnvironmentString(environment, "GAUNTLET_DATA_DIR");
   const secret = configuration.auth.mode === "none" ? undefined : authSecret(environment);
-  if (configuration.auth.mode === "none") emitAuthDisabledWarning();
-  if (dataDir === undefined) emitDataEphemeralWarning();
-  return await createApp({
+  const allowedHosts = allowedHostsConfiguration(environment);
+  const options: CreateAppOptions = {
     basePath: basePathConfiguration(environment, configuration.basePath),
     auth: { configuration: configuration.auth, ...(secret === undefined ? {} : { secret }) },
     environment: configuration.instance.environment,
@@ -138,9 +160,21 @@ export async function createConfiguredApp(
       enabled: configuration.widget.enabled,
       ...(widgetDir === undefined ? {} : { dir: widgetDir }),
     },
+    ...(allowedHosts === undefined ? {} : { allowedHosts }),
     ...(dashboardDir === undefined ? {} : { dashboardDir }),
     ...(dataDir === undefined ? {} : { dataDir }),
-  });
+  };
+  return { configuration, options };
+}
+
+export async function createConfiguredApp(
+  environment: Readonly<Record<string, string | undefined>>,
+  dependencies: ConfiguredAppDependencies = {},
+): Promise<FastifyInstance> {
+  const { configuration, options } = await loadConfiguredServer(environment, dependencies);
+  if (configuration.auth.mode === "none") emitAuthDisabledWarning();
+  if (options.dataDir === undefined) emitDataEphemeralWarning();
+  return await createApp(options);
 }
 
 export async function main(environment: NodeJS.ProcessEnv = process.env): Promise<void> {

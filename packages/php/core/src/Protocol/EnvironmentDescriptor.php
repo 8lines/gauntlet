@@ -6,7 +6,6 @@ namespace EightLines\Gauntlet\Core\Protocol;
 
 final readonly class EnvironmentDescriptor
 {
-    private const PRODUCTION_TOKEN = '/(^|[._:-])(prod|production|live)($|[._:-])/iD';
     private const INVALID_MESSAGE = 'Invalid non-production environment descriptor';
 
     public function __construct(
@@ -15,7 +14,7 @@ final readonly class EnvironmentDescriptor
     ) {
         try {
             ProtocolId::assert($name);
-            if (preg_match(self::PRODUCTION_TOKEN, $name) !== 0) {
+            if (ProductionSignal::matchesProductionPattern($name)) {
                 throw self::invalid();
             }
         } catch (\Throwable) {

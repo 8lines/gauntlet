@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace EightLines\Gauntlet\SymfonyBundle\EventSubscriber;
 
-use EightLines\Gauntlet\Core\Problem\Problem;
 use EightLines\Gauntlet\SymfonyBundle\Http\ProblemResponseFactory;
 use EightLines\Gauntlet\SymfonyBundle\Http\RawAdapterTargetGuard;
 use EightLines\Gauntlet\SymfonyBundle\Support\AdapterEnabledGate;
@@ -37,11 +36,7 @@ final readonly class AdapterPrefixGuardSubscriber implements EventSubscriberInte
             return;
         }
         if (!$this->enabledGate->isEnabled()) {
-            $event->setResponse($this->problems->create(new Problem(
-                type: 'urn:gauntlet:problem:adapter-disabled',
-                title: 'Gauntlet adapter is disabled',
-                status: 503,
-            )));
+            $event->setResponse($this->problems->disabled());
 
             return;
         }

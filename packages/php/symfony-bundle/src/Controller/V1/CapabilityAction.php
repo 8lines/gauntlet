@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EightLines\Gauntlet\SymfonyBundle\Controller\V1;
 
+use EightLines\Gauntlet\SymfonyBundle\Controller\AdapterController;
 use EightLines\Gauntlet\Core\Problem\Problem;
 use EightLines\Gauntlet\SymfonyBundle\Capability\CancelRunEndpoint;
 use EightLines\Gauntlet\SymfonyBundle\Capability\CapabilityRegistry;
@@ -17,7 +18,7 @@ use EightLines\Gauntlet\SymfonyBundle\Http\RunEventStream;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class CapabilityAction
+final readonly class CapabilityAction implements AdapterController
 {
     public function __construct(
         private CapabilityRegistry $capabilities,

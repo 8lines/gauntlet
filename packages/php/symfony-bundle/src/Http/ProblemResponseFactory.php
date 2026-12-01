@@ -38,6 +38,15 @@ final class ProblemResponseFactory
         );
     }
 
+    public function disabled(): Response
+    {
+        return $this->create(new Problem(
+            type: 'urn:gauntlet:problem:adapter-disabled',
+            title: 'Gauntlet adapter is disabled',
+            status: 503,
+        ));
+    }
+
     public function internal(string $title = 'Adapter request failed'): Response
     {
         return $this->create(new Problem(

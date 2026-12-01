@@ -2,6 +2,8 @@ export interface LoginRateLimiter {
   /** Seconds until the first blocked key frees up, or undefined when no key is blocked. */
   blocked(keys: readonly string[], now: Date): number | undefined;
   fail(keys: readonly string[], now: Date): void;
+  /** Takes back one counted failure per key, for an attempt that was reserved but succeeded. */
+  release(keys: readonly string[], now: Date): void;
   reset(keys: readonly string[]): void;
 }
 
@@ -52,6 +54,15 @@ export function createLoginRateLimiter(options: {
           windows.delete(oldest.value);
         }
         windows.set(key, { count: 1, resetAt: now.getTime() + options.windowMs });
+      }
+    },
+
+    release(keys, now) {
+      for (const key of keys) {
+        const window = current(key, now.getTime());
+        if (window === undefined) continue;
+        window.count -= 1;
+        if (window.count <= 0) windows.delete(key);
       }
     },
 

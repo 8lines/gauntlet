@@ -1,6 +1,6 @@
 # Security policy
 
-Gauntlet is an open-source tool, licensed under Apache-2.0, for explicitly approved non-production environments. Version line `0.1.x` receives security fixes while it is the current release line.
+Gauntlet is an open-source tool, licensed under Apache-2.0, for explicitly approved non-production environments. The current release line, the version in [`VERSION`](VERSION), receives security fixes.
 
 Public source code is not public deployment. Publishing the source and the packages does not make it safe to expose a Gauntlet dashboard or any application adapter to the internet.
 
@@ -21,6 +21,10 @@ Treat at least the following as security issues:
 - a way to bypass operation registration, schema validation, confirmation, application authorization, environment matching, or immutable release checks;
 - incorrect run ownership, idempotency, cancellation, or concurrency behavior in a replicated deployment;
 - a release report that claims a scanner, conformance suite, or artifact verification passed when it did not run.
+
+## Hardening
+
+The [hardening guide](docs/safety/hardening.md) is the operator and developer checklist: network boundary, authentication, allowed hosts, MCP, secrets, and the automatic guards, including the `node dist/check-cli.js` preflight check, the Compose start gate, the Helm render guards and the SDKs' runtime production signals. The latest code review is the [November 2026 security audit](docs/safety/security-audit-2026-11.md).
 
 ## Deployment boundary
 

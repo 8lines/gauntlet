@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { createApp } from "../src/app.js";
-import { widgetConfigDocument, widgetFramePolicy } from "../src/widget.js";
+import { contentSecurityPolicy, widgetConfigDocument, widgetFramePolicy } from "../src/widget.js";
 import { fakeTarget } from "./support/fake-adapter.js";
 import { serverEnvironment } from "./support/environment.js";
 
@@ -100,7 +100,7 @@ test("an enabled widget serves loader, panel, config and assets with the specifi
       assert.match(String(panel.headers["content-type"]), /^text\/html; charset=utf-8$/);
       assert.equal(
         panel.headers["content-security-policy"],
-        "frame-ancestors http://localhost:5173 https://shop.dev.example",
+        contentSecurityPolicy("frame-ancestors http://localhost:5173 https://shop.dev.example"),
       );
       assert.equal(panel.headers["cache-control"], "no-cache");
       assert.match(String(panel.headers.etag), /^"[A-Za-z0-9_-]{16,}"$/);
@@ -215,7 +215,7 @@ test("html widget assets send a frame-ancestors 'none' content-security-policy",
     await usingApp({ widget: { enabled: true, dir } }, async (app) => {
       const html = await app.inject({ method: "GET", url: "/widget/assets/legal.html" });
       assert.equal(html.statusCode, 200);
-      assert.equal(html.headers["content-security-policy"], "frame-ancestors 'none'");
+      assert.equal(html.headers["content-security-policy"], contentSecurityPolicy("frame-ancestors 'none'"));
 
       const script = await app.inject({ method: "GET", url: "/widget/assets/plain.js" });
       assert.equal(script.statusCode, 200);
@@ -260,7 +260,7 @@ test("a dashboard and an enabled widget register their own static plugins withou
         const root = await app.inject({ method: "GET", url: "/", headers: { accept: "text/html" } });
         assert.equal(root.statusCode, 200);
         assert.equal(root.body, DASHBOARD_INDEX);
-        assert.equal(root.headers["content-security-policy"], "frame-ancestors 'none'");
+        assert.equal(root.headers["content-security-policy"], contentSecurityPolicy("frame-ancestors 'none'"));
 
         const dashboardAsset = await app.inject({ method: "GET", url: "/assets/app-abc12345.js" });
         assert.equal(dashboardAsset.statusCode, 200);
@@ -270,7 +270,7 @@ test("a dashboard and an enabled widget register their own static plugins withou
         assert.equal(panel.body, PANEL);
         assert.equal(
           panel.headers["content-security-policy"],
-          "frame-ancestors http://localhost:5173 https://shop.dev.example",
+          contentSecurityPolicy("frame-ancestors http://localhost:5173 https://shop.dev.example"),
         );
 
         const widgetAsset = await app.inject({ method: "GET", url: "/widget/assets/panel-abc12345.js" });

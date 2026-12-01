@@ -12,6 +12,8 @@
     "docs/deployment/decision-guide.md",
     "docs/deployment/authentication.md",
     "docs/safety/non-production-boundary.md",
+    "docs/safety/hardening.md",
+    "docs/safety/security-audit-2026-11.md",
     "docs/integrations/index.md",
     "docs/integrations/widget.md",
     "docs/extensions/authoring.md",
@@ -72,7 +74,7 @@
     "GAUNTLET_CONFIG_FILE",
     "PHP 8.3",
     "Symfony 7.4",
-    "Node.js 24–26",
+    "Node.js 24\u201326",
     "Java 21"
   ]
 }

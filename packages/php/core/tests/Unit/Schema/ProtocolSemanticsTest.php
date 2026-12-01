@@ -11,17 +11,17 @@ use PHPUnit\Framework\TestCase;
 
 final class ProtocolSemanticsTest extends TestCase
 {
-    private const ARTIFACT_SHA256 = 'ea437a56bb568fa88730807ecb85613afdd618324b281945e578935a921676fa';
+    private const ARTIFACT_SHA256 = '4008edc05875f6fcee50d1b9e4c351cf53c5019c8387318b99944baa0f7e3ade';
     private const SCHEMA_SHA256 = '4b9783423446ced2e14dc1b4d994312b9446b755b4ac546cf415f5c1f65931d7';
 
-    public function testSharedArtifactIsDraft202012ValidAndHasExactly117UniqueOutcomeIds(): void
+    public function testSharedArtifactIsDraft202012ValidAndHasExactly119UniqueOutcomeIds(): void
     {
         [$artifact] = self::fixture();
         self::assertSame('gauntlet-adapter-semantic-vectors@1', $artifact->format);
         self::assertSame('rfc6902-test-subset@1', $artifact->patchProfile);
         self::assertSame('gauntlet-preset-operation@1', $artifact->presetAssemblyProfile);
         self::assertSame('gauntlet-preset-workloads@1', $artifact->workloadProfile);
-        self::assertCount(56, $artifact->documentVectors);
+        self::assertCount(58, $artifact->documentVectors);
         self::assertCount(7, $artifact->workloads);
 
         $ids = array_map(static fn (object $vector): string => $vector->id, $artifact->documentVectors);
@@ -34,8 +34,8 @@ final class ProtocolSemanticsTest extends TestCase
             $ids[] = $workload->id;
         }
 
-        self::assertCount(117, $ids);
-        self::assertCount(117, array_unique($ids));
+        self::assertCount(119, $ids);
+        self::assertCount(119, array_unique($ids));
         foreach ($ids as $id) {
             self::assertMatchesRegularExpression('/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/', $id);
         }
@@ -83,7 +83,7 @@ final class ProtocolSemanticsTest extends TestCase
         self::assertSame(54, $count);
     }
 
-    public function testAll56SharedDocumentVectorsHaveTheExactSemanticOutcome(): void
+    public function testAll58SharedDocumentVectorsHaveTheExactSemanticOutcome(): void
     {
         [$artifact] = self::fixture();
         $sources = self::sources($artifact);
@@ -118,7 +118,7 @@ final class ProtocolSemanticsTest extends TestCase
             self::assertSame($vector->expected, $actual, $vector->id);
         }
 
-        self::assertSame(56, $count);
+        self::assertSame(58, $count);
     }
 
     public function testAllSevenClosedWorkloadsMatchTheSharedAnalyzerOutcomesAndLimits(): void

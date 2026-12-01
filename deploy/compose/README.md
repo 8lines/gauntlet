@@ -6,7 +6,7 @@ This directory is the supported single-host distribution for a Gauntlet instance
 
 Gauntlet is strictly a non-production tool. Its own configuration and every connected adapter declare a structured environment, and each adapter must remain disabled independently in production. There is no production override.
 
-Gauntlet v0.1 has no authentication. Keep both the dashboard and every adapter endpoint behind a verified private boundary. A private bind, TLS, a VPN, or Tailscale transport is not caller identity: binding is not authentication. Firewall rules, Tailscale ACLs, and application-side authorization remain operator responsibilities.
+Authentication is off unless `config.yaml` enables password authentication (see [Authentication](#authentication)). Keep both the dashboard and every adapter endpoint behind a verified private boundary either way. A private bind, TLS, a VPN, or Tailscale transport is not caller identity: binding is not authentication. Firewall rules, Tailscale ACLs, and application-side authorization remain operator responsibilities.
 
 The deployment intentionally runs one replica. Control-plane run projections are process-local and are lost on restart, replacement, or removal. Application-side execution and persistence belong to each adapter. Do not scale this Compose service.
 
@@ -21,7 +21,7 @@ If you mirror the image into a private registry, use interactive registry login 
 
 ## First installation
 
-Copy this whole distribution directory to the Docker daemon host. Initialization creates `.env` with mode `0600` and `config.yaml` with mode `0644`; it refuses to merge with or overwrite either file.
+Copy this whole distribution directory to the Docker daemon host. Initialization creates `.env` with mode `0600`, because it holds `GAUNTLET_AUTH_SECRET`, and `config.yaml` with mode `0644`, so that the container user (uid `1000`) can read it through the read-only bind mount; it holds only password and token hashes, never secrets. It refuses to merge with or overwrite either file.
 
 Enter the directory containing this README and the `gauntlet` wrapper. From a source checkout run `cd deploy/compose`; after extracting the release archive run `cd gauntlet`.
 
@@ -29,11 +29,25 @@ Enter the directory containing this README and the `gauntlet` wrapper. From a so
 ```sh
 ./gauntlet init
 # Edit .env and config.yaml, then review the declared non-production environment.
+./gauntlet check
 ./gauntlet up -d --wait
 ./gauntlet ps
 ```
 
 Keep `GAUNTLET_BIND=127.0.0.1` unless access through one specific private interface is deliberately required. Use an approved stable version or canonical digest for `GAUNTLET_IMAGE`; never use a floating tag. The first container-creating command safely creates the external `gauntlet` bridge if it is absent.
+
+## Preflight check
+
+`./gauntlet check` reviews the installation and prints one `error:`, `warning:` or `ok:` line per finding. It first checks the local files without starting a container:
+
+- `GAUNTLET_BIND` set to a wildcard address, set but empty, set to anything other than a literal IP address, or set to a public address is an error. Loopback is fine. A private address (RFC1918, CGNAT `100.64.0.0/10` as used by Tailscale, link-local, or an IPv6 unique local address) is a warning until `config.yaml` sets `mode: password` under `auth`.
+- `GAUNTLET_IMAGE` without an `@sha256:` digest is a warning; a missing image is an error.
+- A `GAUNTLET_AUTH_SECRET` shorter than 43 characters is an error. The secret is never printed.
+- A `.env` file readable by its group or other users is a warning, because it holds `GAUNTLET_AUTH_SECRET`.
+
+It then runs the image's own check, `node dist/check-cli.js`, in a one-off container that reads the same configuration and environment as the service. `--json`, `--strict` (warnings also fail) and `--probe` are passed to that check; with `--json` the local findings go to stderr so stdout stays valid JSON. An image that predates the in-image check gets a warning and only the local checks run. The command exits non-zero when any check reports an error.
+
+`up`, `create`, `start`, `restart`, `run`, `scale` and `watch` repeat the local checks first and refuse to run while any of them reports an error; there is no override. Commands that stop or inspect the service, such as `down`, `stop`, `ps` and `logs`, keep working so an unsafe installation can always be taken down. `./gauntlet config` replaces the value of `GAUNTLET_AUTH_SECRET` with `********` in its output and therefore writes only to stdout; it refuses `--output`.
 
 ## Integrating another Compose application
 
@@ -69,7 +83,7 @@ The default loopback bind is suitable for a browser on the daemon host. For remo
 - a private reverse proxy with an allowlist and TLS, or an authenticating reverse proxy (for example basic authentication or SSO) in front of the dashboard only;
 - one concrete private VPN or Tailscale interface address, protected by firewall and ACL rules.
 
-Never bind the dashboard to wildcard `0.0.0.0` or expose it through public ingress. Do not enable Funnel for this service. Verify the effective host firewall and the private route from a separate client before giving testers access.
+Never bind the dashboard to wildcard `0.0.0.0` or expose it through public ingress; the wrapper refuses to start the service with a wildcard or public `GAUNTLET_BIND`. On Linux, Docker publishes ports through its own firewall rules, which bypass host firewalls such as `ufw`, so the bind address is the boundary that matters. Do not enable Funnel for this service. Verify the effective host firewall and the private route from a separate client before giving testers access.
 
 ## Editing targets and environment
 
@@ -143,7 +157,7 @@ Remove the copied distribution only after stopping it and confirming a private b
 
 ## Backup and recovery limits
 
-Back up `.env`, `config.yaml`, and the preceding approved image coordinate in a private operator store. Configuration is not a secret store, but its internal hostnames and topology still deserve limited access. Gauntlet does not persist run history in v0.1. Durable domain changes, job state, audit trails, and rollback data remain the responsibility of each target application and adapter.
+Back up `.env`, `config.yaml`, and the preceding approved image coordinate in a private operator store. Configuration can hold password and token hashes as well as internal hostnames and topology, so keep it private. Gauntlet does not persist run history in v0.1. Durable domain changes, job state, audit trails, and rollback data remain the responsibility of each target application and adapter.
 
 An interrupted `init` fails closed rather than overwriting partial or operator-owned paths. Inspect the directory and restore from the untouched examples or your backup; do not blindly replace existing files.
 
@@ -155,6 +169,7 @@ For a VPS, copy the distribution to that VPS and invoke it there, or provision t
 
 ## Troubleshooting
 
+- **Start refused:** `up` or another container-starting command printed an `error:` line from the local checks. Fix that input in `.env` or `config.yaml` and run `./gauntlet check`; there is no flag that skips the checks.
 - **Initialization refused:** one of the operator files or the initialization lock already exists. Preserve it, inspect ownership, and compare it with the examples; the wrapper will not overwrite it.
 - **Shared network unavailable:** verify the local Docker daemon and permissions. A container-creating wrapper command retries the inspect/create race but never removes the network.
 - **Configuration mount fails:** `GAUNTLET_CONFIG_PATH` must identify an existing regular file on the daemon host; Compose will not create a missing path as a directory.
@@ -168,10 +183,20 @@ To require a password, generate the signing secret and password hashes with
 the image, for example
 `./gauntlet run --rm --no-deps gauntlet node dist/auth-cli.js generate-secret`
 and `./gauntlet run --rm --no-deps -T gauntlet node dist/auth-cli.js hash-password`.
-Put the secret in the installed `.env` as `GAUNTLET_AUTH_SECRET`, add the
+Put the secret (at least 43 characters) in the installed `.env` as `GAUNTLET_AUTH_SECRET`, add the
 `auth` section to `config.yaml`, and run `./gauntlet up -d --wait`. The
 installed `.env` is created private to its owner; keep it that way. See
 [authentication](../../docs/deployment/authentication.md).
+
+## Allowed host names
+
+Set `GAUNTLET_ALLOWED_HOSTS` in the installed `.env` to the comma-separated
+host names testers use to open Gauntlet, for example
+`GAUNTLET_ALLOWED_HOSTS=gauntlet.qa.example.test`. Requests for any other
+`Host` are refused, which stops DNS-rebinding pages from reaching the API.
+Loopback names and the host of `auth.publicUrl` are always allowed, so the
+default `127.0.0.1` bind works without it. It is empty by default, which
+accepts any host. See the [hardening guide](../../docs/safety/hardening.md).
 
 ## Pinned operations
 

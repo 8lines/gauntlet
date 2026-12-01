@@ -71,6 +71,9 @@ fi
 if [ "\${FAKE_DOCKER_SELF_SIGNAL-}" = TERM ]; then
   kill -TERM "$$"
 fi
+if [ -n "\${FAKE_DOCKER_STDOUT-}" ]; then
+  printf '%s\\n' "$FAKE_DOCKER_STDOUT"
+fi
 exit "\${FAKE_DOCKER_COMPOSE_STATUS-0}"
 `;
 
@@ -358,7 +361,8 @@ test("network failure blocks Compose with a fixed diagnostic", async () => {
     const result = run(instance, ["up"], { FAKE_DOCKER_NETWORK_MODE: "fail" });
     assert.equal(result.status, 69);
     assert.equal(result.stdout, "");
-    assert.equal(result.stderr, "Gauntlet could not ensure the shared adapter network.\n");
+    assert.equal(result.stderr.split("\n").at(-2), "Gauntlet could not ensure the shared adapter network.");
+    assert.doesNotMatch(result.stderr, /^error:/m);
     const recorded = await calls(instance.receipt);
     assert.deepEqual(recorded.map(({ args }) => args), [
       ["network", "inspect", "gauntlet"],
@@ -401,5 +405,396 @@ test("ordinary delegation requires the fixed env and base files but not config.y
     } finally {
       await cleanup(instance);
     }
+  }
+});
+
+const CHECK_SCRIPT = 'if [ -f dist/check-cli.js ]; then exec node dist/check-cli.js "$@"; fi; exit 86';
+const DIGEST_IMAGE = `ghcr.io/8lines/gauntlet@sha256:${"a".repeat(64)}`;
+const STRONG_SECRET = "s".repeat(43);
+const GATED_COMMANDS = ["up", "create", "start", "run", "restart", "scale", "watch"];
+const PASSWORD_AUTH = [
+  "auth:",
+  "  mode: password",
+  "  publicUrl: https://gauntlet.internal.example",
+  "  password:",
+  "    shared:",
+  `      hash: "scrypt$16384$8$1$${"A".repeat(22)}$${"B".repeat(43)}"`,
+  "",
+].join("\n");
+
+function composeBase(instance) {
+  return [
+    "compose",
+    "--project-name", "gauntlet",
+    "--project-directory", instance.distribution,
+    "--env-file", join(instance.distribution, ".env"),
+    "-f", join(instance.distribution, "compose.yaml"),
+  ];
+}
+
+async function setEnvironment(instance, entries) {
+  const path = join(instance.distribution, ".env");
+  const lines = (await readFile(path, "utf8")).split("\n").filter((line) => line !== "");
+  for (const [key, value] of Object.entries(entries)) {
+    const index = lines.findIndex((line) => line.startsWith(`${key}=`));
+    if (value === undefined) {
+      if (index >= 0) lines.splice(index, 1);
+    } else if (index >= 0) {
+      lines[index] = `${key}=${value}`;
+    } else {
+      lines.push(`${key}=${value}`);
+    }
+  }
+  await writeFile(path, `${lines.join("\n")}\n`);
+}
+
+async function enablePasswordAuth(instance) {
+  const path = join(instance.distribution, "config.yaml");
+  await writeFile(path, `${await readFile(path, "utf8")}${PASSWORD_AUTH}`);
+}
+
+// A fixture whose local checks are all clean, so each test changes exactly one input.
+async function cleanFixture() {
+  const instance = await fixture();
+  await setEnvironment(instance, { GAUNTLET_IMAGE: DIGEST_IMAGE });
+  return instance;
+}
+
+function lines(output, prefix) {
+  return output.split("\n").filter((line) => line.startsWith(`${prefix}:`));
+}
+
+test("check reports clean local inputs and delegates the in-image check with only allowed flags", async () => {
+  const instance = await cleanFixture();
+  try {
+    const result = run(instance, ["check", "--json", "--strict", "--probe"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(lines(result.stderr, "error"), []);
+    assert.deepEqual(lines(result.stderr, "warning"), []);
+    assert.ok(lines(result.stderr, "ok").length >= 3, result.stderr);
+    const recorded = await calls(instance.receipt);
+    assert.deepEqual(recorded.map(({ args }) => args), [
+      ["network", "inspect", "gauntlet"],
+      [
+        ...composeBase(instance),
+        "run", "--rm", "--no-deps", "-T", "gauntlet",
+        "sh", "-c", CHECK_SCRIPT, "gauntlet-check",
+        "--json", "--strict", "--probe",
+      ],
+    ]);
+    assert.equal(recorded[1].env.includes("GAUNTLET_BIND=unset"), true);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check rejects unknown arguments without invoking Docker", async () => {
+  const instance = await cleanFixture();
+  try {
+    for (const args of [["check", "--fix"], ["check", "; rm -rf /"], ["check", "--json", "extra"]]) {
+      const result = run(instance, args);
+      assert.equal(result.status, 64, args.join(" "));
+      assert.match(result.stderr, /^Usage:/);
+    }
+    assert.deepEqual(await calls(instance.receipt), []);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check refuses wildcard, empty, public, and malformed dashboard binds", async () => {
+  for (const bind of ["0.0.0.0", "::", "[::]", "", "8.8.8.8", "2001:db8::1", "[2606:4700::1]", "gauntlet.example", "10.0.0", "10.0.0.256", "010.0.0.1"]) {
+    const instance = await cleanFixture();
+    try {
+      await setEnvironment(instance, { GAUNTLET_BIND: bind });
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(result.status, 1, `${bind}: ${result.stdout}`);
+      const errors = lines(result.stdout, "error");
+      assert.equal(errors.length, 1, `${bind}: ${result.stdout}`);
+      assert.match(errors[0], /GAUNTLET_BIND/);
+      // The in-image check still runs so the operator sees every finding at once.
+      assert.equal((await calls(instance.receipt)).at(-1)?.args.includes("gauntlet-check"), true);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("check accepts loopback binds and the default when the bind is absent", async () => {
+  for (const bind of ["127.0.0.1", "127.0.0.2", "::1", "[::1]", undefined]) {
+    const instance = await cleanFixture();
+    try {
+      await setEnvironment(instance, { GAUNTLET_BIND: bind });
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(result.status, 0, `${bind}: ${result.stdout}`);
+      assert.deepEqual(lines(result.stdout, "error"), [], String(bind));
+      assert.deepEqual(lines(result.stdout, "warning"), [], String(bind));
+      assert.match(result.stdout, /^ok: GAUNTLET_BIND .*loopback/m, String(bind));
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("check warns about a private bind until password authentication is configured", async () => {
+  for (const bind of ["10.1.2.3", "172.16.0.1", "172.31.255.254", "192.168.1.10", "100.64.0.1", "100.127.255.254", "169.254.10.10", "fd12:3456:789a::1", "[fe80::1]"]) {
+    const instance = await cleanFixture();
+    try {
+      await setEnvironment(instance, { GAUNTLET_BIND: bind });
+      const unauthenticated = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(unauthenticated.status, 0, `${bind}: ${unauthenticated.stdout}`);
+      assert.deepEqual(lines(unauthenticated.stdout, "error"), [], bind);
+      const warnings = lines(unauthenticated.stdout, "warning");
+      assert.equal(warnings.length, 1, `${bind}: ${unauthenticated.stdout}`);
+      assert.match(warnings[0], /GAUNTLET_BIND.*password authentication/);
+
+      await enablePasswordAuth(instance);
+      const authenticated = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(authenticated.status, 0, bind);
+      assert.deepEqual(lines(authenticated.stdout, "warning"), [], `${bind}: ${authenticated.stdout}`);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("check treats addresses just outside the private ranges as public", async () => {
+  for (const bind of ["172.15.255.255", "172.32.0.1", "100.63.255.255", "100.128.0.1", "192.169.0.1", "11.0.0.1"]) {
+    const instance = await cleanFixture();
+    try {
+      await setEnvironment(instance, { GAUNTLET_BIND: bind });
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(result.status, 1, bind);
+      assert.match(lines(result.stdout, "error")[0] ?? "", /public/, bind);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("check only recognizes mode password directly under the auth section", async () => {
+  const instance = await cleanFixture();
+  try {
+    await setEnvironment(instance, { GAUNTLET_BIND: "10.1.2.3" });
+    const path = join(instance.distribution, "config.yaml");
+    const original = await readFile(path, "utf8");
+    for (const decoy of [
+      "# auth:\n#   mode: password\n",
+      "auth:\n  mode: none\nnotes:\n  mode: password\n",
+      "widget:\n  auth:\n    mode: password\n",
+    ]) {
+      await writeFile(path, `${original}${decoy}`);
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(lines(result.stdout, "warning").length, 1, `${decoy}: ${result.stdout}`);
+    }
+    for (const accepted of [
+      "auth:\n  mode: password\n",
+      "auth:\n  publicUrl: https://x.example\n  mode: \"password\" # signed in\n",
+      "auth: { mode: password, publicUrl: https://x.example }\n",
+    ]) {
+      await writeFile(path, `${original}${accepted}`);
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.deepEqual(lines(result.stdout, "warning"), [], `${accepted}: ${result.stdout}`);
+    }
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check warns when the image is not pinned by digest and fails when it is missing", async () => {
+  const instance = await cleanFixture();
+  try {
+    await setEnvironment(instance, { GAUNTLET_IMAGE: "ghcr.io/8lines/gauntlet:0.3.0" });
+    const tagged = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+    assert.equal(tagged.status, 0);
+    assert.match(lines(tagged.stdout, "warning").join("\n"), /GAUNTLET_IMAGE.*@sha256:/);
+
+    await setEnvironment(instance, { GAUNTLET_IMAGE: "" });
+    const missing = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+    assert.equal(missing.status, 1);
+    assert.match(lines(missing.stdout, "error").join("\n"), /GAUNTLET_IMAGE/);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check rejects a short signing secret without printing it", async () => {
+  const instance = await cleanFixture();
+  try {
+    const shortSecret = "short-secret-sentinel-4711";
+    await setEnvironment(instance, { GAUNTLET_AUTH_SECRET: shortSecret });
+    const short = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+    assert.equal(short.status, 1);
+    assert.match(lines(short.stdout, "error").join("\n"), /GAUNTLET_AUTH_SECRET.*43/);
+    assert.equal(`${short.stdout}${short.stderr}`.includes(shortSecret), false);
+
+    await setEnvironment(instance, { GAUNTLET_AUTH_SECRET: `"${STRONG_SECRET}"` });
+    const strong = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+    assert.equal(strong.status, 0, strong.stdout);
+    assert.equal(`${strong.stdout}${strong.stderr}`.includes(STRONG_SECRET), false);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check warns when .env is readable by other users", async () => {
+  for (const [file, mode] of [[".env", 0o604], [".env", 0o640]]) {
+    const instance = await cleanFixture();
+    try {
+      await chmod(join(instance.distribution, file), mode);
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(result.status, 0);
+      const warnings = lines(result.stdout, "warning");
+      assert.equal(warnings.length, 1, `${file} ${mode.toString(8)}: ${result.stdout}`);
+      assert.ok(warnings[0].includes(file), warnings[0]);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("check warns when GAUNTLET_CONFIG_PATH cannot be read locally", async () => {
+  const instance = await cleanFixture();
+  try {
+    await setEnvironment(instance, { GAUNTLET_CONFIG_PATH: "/srv/gauntlet/daemon-only.yaml" });
+    const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+    assert.equal(result.status, 0);
+    assert.match(lines(result.stdout, "warning").join("\n"), /daemon-only\.yaml/);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check reports an image that predates the in-image check and honours strict mode", async () => {
+  const instance = await cleanFixture();
+  try {
+    const lenient = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists", FAKE_DOCKER_COMPOSE_STATUS: "86" });
+    assert.equal(lenient.status, 0, lenient.stdout);
+    assert.match(lines(lenient.stdout, "warning").join("\n"), /predates/);
+
+    const strict = run(instance, ["check", "--strict"], { FAKE_DOCKER_NETWORK_MODE: "exists", FAKE_DOCKER_COMPOSE_STATUS: "86" });
+    assert.equal(strict.status, 1);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check propagates in-image findings and counts local warnings in strict mode", async () => {
+  for (const [status, expected] of [["1", 1], ["2", 2], ["125", 125]]) {
+    const instance = await cleanFixture();
+    try {
+      const result = run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists", FAKE_DOCKER_COMPOSE_STATUS: status });
+      assert.equal(result.status, expected, status);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+
+  const instance = await fixture();
+  try {
+    assert.equal(run(instance, ["check"], { FAKE_DOCKER_NETWORK_MODE: "exists" }).status, 0);
+    assert.equal(run(instance, ["check", "--strict"], { FAKE_DOCKER_NETWORK_MODE: "exists" }).status, 1);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("check keeps JSON output on stdout and local findings on stderr", async () => {
+  const instance = await cleanFixture();
+  try {
+    await setEnvironment(instance, { GAUNTLET_BIND: "0.0.0.0" });
+    const json = '{"errors":[],"warnings":[]}';
+    const result = run(instance, ["check", "--json"], { FAKE_DOCKER_NETWORK_MODE: "exists", FAKE_DOCKER_STDOUT: json });
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, `${json}\n`);
+    assert.equal(lines(result.stderr, "error").length, 1);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("container-starting commands refuse local errors before touching Docker", async () => {
+  for (const command of GATED_COMMANDS) {
+    const instance = await cleanFixture();
+    try {
+      await setEnvironment(instance, { GAUNTLET_BIND: "0.0.0.0" });
+      const result = run(instance, [command, "-d"], { FAKE_DOCKER_NETWORK_MODE: "absent" });
+      assert.equal(result.status, 78, `${command}: ${result.stderr}`);
+      assert.equal(result.stdout, "");
+      assert.equal(lines(result.stderr, "error").length, 1, command);
+      assert.match(result.stderr, new RegExp(`refused to run ${command}`));
+      assert.match(result.stderr, /docs\/safety\/hardening\.md/);
+      assert.deepEqual(await calls(instance.receipt), [], command);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("container-starting commands proceed with warnings and print only findings", async () => {
+  for (const command of GATED_COMMANDS) {
+    const instance = await fixture();
+    try {
+      const result = run(instance, [command], { FAKE_DOCKER_NETWORK_MODE: "exists" });
+      assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+      assert.equal(result.stdout, "");
+      assert.match(lines(result.stderr, "warning").join("\n"), /GAUNTLET_IMAGE/, command);
+      assert.deepEqual(lines(result.stderr, "ok"), [], command);
+      assert.deepEqual((await calls(instance.receipt)).at(-1)?.args.slice(-1), [command]);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("remediation commands still run with an unsafe bind", async () => {
+  for (const command of ["down", "stop", "ps", "logs", "pull", "kill", "rm"]) {
+    const instance = await cleanFixture();
+    try {
+      await setEnvironment(instance, { GAUNTLET_BIND: "0.0.0.0" });
+      const result = run(instance, [command]);
+      assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+      assert.equal(result.stderr, "", command);
+      assert.equal((await calls(instance.receipt)).length, 1, command);
+    } finally {
+      await cleanup(instance);
+    }
+  }
+});
+
+test("config masks the signing secret and preserves the Compose status", async () => {
+  const instance = await cleanFixture();
+  try {
+    await setEnvironment(instance, { GAUNTLET_AUTH_SECRET: STRONG_SECRET });
+    const result = run(instance, ["config", "--format", "json"], {
+      FAKE_DOCKER_STDOUT: `{"GAUNTLET_AUTH_SECRET":"${STRONG_SECRET}","other":"${STRONG_SECRET}x"}`,
+      FAKE_DOCKER_COMPOSE_STATUS: "3",
+    });
+    assert.equal(result.status, 3);
+    assert.equal(result.stdout.includes(STRONG_SECRET), false);
+    assert.equal(result.stdout, '{"GAUNTLET_AUTH_SECRET":"********","other":"********x"}\n');
+    assert.deepEqual((await calls(instance.receipt)).map(({ args }) => args), [
+      [...composeBase(instance), "config", "--format", "json"],
+    ]);
+
+    for (const output of [["-o", "model.yaml"], ["--output", "model.yaml"], ["--output=model.yaml"], ["-omodel.yaml"]]) {
+      const refused = run(instance, ["config", ...output]);
+      assert.equal(refused.status, 64, output.join(" "));
+      assert.match(refused.stderr, /stdout/);
+    }
+    assert.equal((await calls(instance.receipt)).length, 1);
+  } finally {
+    await cleanup(instance);
+  }
+});
+
+test("config without a secret passes output through unchanged", async () => {
+  const instance = await cleanFixture();
+  try {
+    const result = run(instance, ["config"], { FAKE_DOCKER_STDOUT: "name: gauntlet" });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "name: gauntlet\n");
+  } finally {
+    await cleanup(instance);
   }
 });

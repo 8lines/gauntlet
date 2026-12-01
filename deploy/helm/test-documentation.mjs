@@ -132,7 +132,9 @@ test("the Helm runbook is bounded and covers the complete private lifecycle", ()
     lastHeading = position;
   }
   for (const required of [
-    "v0.1 has no authentication",
+    "`ingress.reviewedPrivateClass`",
+    "config.auth.mode: password",
+    "every Pod in the cluster",
     "pre-existing namespace",
     "neither Helm nor the cluster needs registry credentials",
     "optional `imagePullSecrets` value",
@@ -215,7 +217,7 @@ test("the documented values and command blocks are complete and exact", () => {
       }],
     },
     service: { type: "ClusterIP", port: 8080 },
-    ingress: { enabled: false, className: "", annotations: {}, hosts: [], tls: [] },
+    ingress: { enabled: false, className: "", reviewedPrivateClass: "", annotations: {}, hosts: [], tls: [] },
     networkPolicy: {
       enabled: false,
       dns: {
@@ -245,6 +247,7 @@ test("the documented values and command blocks are complete and exact", () => {
   assert.deepEqual(basePathDocument.auth, { existingSecret: "gauntlet-auth" });
   assert.equal(basePathDocument.config.auth.publicUrl, "https://qa.example");
   assert.deepEqual(basePathDocument.ingress.hosts[0].paths, [{ path: "/tester", pathType: "Prefix" }]);
+  assert.equal(basePathDocument.ingress.reviewedPrivateClass, basePathDocument.ingress.className);
   assert.match(blocks.get("pull-render-install").text,
     new RegExp(`helm pull oci://ghcr\\.io/8lines/charts/gauntlet --version ${escapeRegExp(CHART_VERSION)}`));
   assert.match(blocks.get("pull-render-install").text, new RegExp(`helm template gauntlet \\./${escapeRegExp(CHART_ARCHIVE)}`));

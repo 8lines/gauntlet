@@ -13,12 +13,14 @@ import org.junit.jupiter.api.Test;
 
 class ProtocolSemanticsTest {
   @Test
-  void allFiftySixDocumentPredicatesMatchTheStrictLoadedArtifact() {
+  void allFiftyEightDocumentPredicatesMatchTheStrictLoadedArtifact() {
     SemanticVectorLoader.Loaded loaded = SemanticVectorLoader.load();
     var requiredSafetyVectors =
         new HashSet<>(
             Set.of(
                 "manifest.environment.production-name",
+                "manifest.environment.production-name-prd",
+                "manifest.environment.production-name-numbered",
                 "operation.destructive.valid",
                 "operation.destructive.missing-confirmation",
                 "operation.destructive.optional-idempotency"));
@@ -39,7 +41,7 @@ class ProtocolSemanticsTest {
       assertEquals(materialized.expected(), actual, materialized.id());
       outcomes++;
     }
-    assertEquals(56, outcomes);
+    assertEquals(58, outcomes);
     assertEquals(Set.of(), requiredSafetyVectors);
   }
 

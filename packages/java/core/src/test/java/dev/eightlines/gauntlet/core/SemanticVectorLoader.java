@@ -429,7 +429,7 @@ final class SemanticVectorLoader {
     List<JsonObject> suites = objects(artifact.get("presetSuites"));
     List<JsonObject> workloads = objects(artifact.get("workloads"));
     int presetCount = suites.stream().mapToInt(suite -> objects(suite.get("cases")).size()).sum();
-    if (documents.size() != 56 || presetCount != 54 || workloads.size() != 7) {
+    if (documents.size() != 58 || presetCount != 54 || workloads.size() != 7) {
       throw invalid("artifact");
     }
 
@@ -461,7 +461,7 @@ final class SemanticVectorLoader {
       }
     }
     mismatchIds.sort(String::compareTo);
-    if (ids.size() != 117
+    if (ids.size() != 119
         || !mismatchIds.equals(List.of("manifest.stale-revision", "operation.stale-revision"))) {
       throw invalid("artifact");
     }

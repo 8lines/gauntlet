@@ -5,6 +5,9 @@ EX_USAGE=64
 EX_NOINPUT=66
 EX_UNAVAILABLE=69
 EX_CANTCREAT=73
+EX_CONFIG=78
+# Exit status of the in-image check script when the image has no dist/check-cli.js.
+EX_CHECK_MISSING=86
 
 distribution_dir=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd -P)
 compose_file=$distribution_dir/compose.yaml
@@ -14,10 +17,13 @@ shared_network=gauntlet
 usage() {
   cat <<'EOF'
 Usage: ./gauntlet init|help|COMPOSE_COMMAND [ARGUMENT...]
+       ./gauntlet check [--json] [--strict] [--probe]
 
-Initialise operator files with `init`, then use a Docker Compose command such
-as `up -d --wait`, `ps`, `logs`, `restart`, `pull`, `stop`, or `down`.
-Caller-supplied Docker Compose global flags are not accepted.
+Initialise operator files with `init`, review them with `check`, then use a
+Docker Compose command such as `up -d --wait`, `ps`, `logs`, `restart`,
+`pull`, `stop`, or `down`. Commands that start containers refuse to run while
+`check` reports an error. Caller-supplied Docker Compose global flags are not
+accepted.
 EOF
 }
 
@@ -101,6 +107,341 @@ initialize() {
   printf '%s\n' 'Created .env and config.yaml; review them before running up.'
 }
 
+# Reads KEY from .env the way Compose's dotenv parser does for the simple forms
+# the distribution uses: the last assignment wins, an optional `export ` prefix
+# is ignored, matching outer quotes are removed and an unquoted value ends at
+# ` #`. Sets env_found (0 or 1) and env_value. Nothing is evaluated.
+read_env() {
+  env_found=0
+  env_value=
+  carriage_return=$(printf '\r')
+  while IFS= read -r env_line || [ -n "$env_line" ]; do
+    env_line=${env_line%"$carriage_return"}
+    env_line=${env_line#"${env_line%%[![:space:]]*}"}
+    case $env_line in
+      "export "*) env_line=${env_line#export }; env_line=${env_line#"${env_line%%[![:space:]]*}"} ;;
+    esac
+    case $env_line in
+      "$1"=*|"$1"[[:space:]]*=*) ;;
+      *) continue ;;
+    esac
+    env_key=${env_line%%=*}
+    env_key=${env_key%"${env_key##*[![:space:]]}"}
+    [ "$env_key" = "$1" ] || continue
+    candidate=${env_line#*=}
+    candidate=${candidate#"${candidate%%[![:space:]]*}"}
+    case $candidate in
+      \"*\") candidate=${candidate#\"}; candidate=${candidate%\"} ;;
+      \'*\') candidate=${candidate#\'}; candidate=${candidate%\'} ;;
+      *)
+        case $candidate in *" #"*) candidate=${candidate%%" #"*} ;; esac
+        candidate=${candidate%"${candidate##*[![:space:]]}"}
+        ;;
+    esac
+    env_found=1
+    env_value=$candidate
+  done < "$environment_file"
+}
+
+# Sets bind_class to loopback, wildcard, private, public or invalid.
+classify_ipv4() {
+  bind_class=invalid
+  case $1 in
+    ''|*[!0-9.]*|.*|*.|*..*) return 0 ;;
+  esac
+  saved_ifs=$IFS
+  IFS=.
+  # The value holds only digits and dots here, so splitting cannot glob.
+  # shellcheck disable=SC2086
+  set -- $1
+  IFS=$saved_ifs
+  [ "$#" -eq 4 ] || return 0
+  for octet do
+    case $octet in
+      0|[1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]) ;;
+      *) return 0 ;;
+    esac
+  done
+  if [ "$1" -eq 0 ] && [ "$2" -eq 0 ] && [ "$3" -eq 0 ] && [ "$4" -eq 0 ]; then
+    bind_class=wildcard
+  elif [ "$1" -eq 127 ]; then
+    bind_class=loopback
+  elif [ "$1" -eq 10 ] \
+    || { [ "$1" -eq 172 ] && [ "$2" -ge 16 ] && [ "$2" -le 31 ]; } \
+    || { [ "$1" -eq 192 ] && [ "$2" -eq 168 ]; } \
+    || { [ "$1" -eq 100 ] && [ "$2" -ge 64 ] && [ "$2" -le 127 ]; } \
+    || { [ "$1" -eq 169 ] && [ "$2" -eq 254 ]; }; then
+    bind_class=private
+  else
+    bind_class=public
+  fi
+}
+
+classify_ipv6() {
+  bind_class=invalid
+  address=$1
+  case $address in
+    \[*\]) address=${address#\[}; address=${address%\]} ;;
+  esac
+  address=$(printf '%s' "$address" | tr 'ABCDEF' 'abcdef')
+  case $address in
+    ''|*[!0-9a-f:]*|*:::*) return 0 ;;
+    *:*) ;;
+    *) return 0 ;;
+  esac
+  if [ -z "$(printf '%s' "$address" | tr -d '0:')" ]; then
+    bind_class=wildcard
+    return 0
+  fi
+  case $address in
+    *:1|*:01|*:001|*:0001)
+      if [ -z "$(printf '%s' "${address%:*}" | tr -d '0:')" ]; then
+        bind_class=loopback
+        return 0
+      fi
+      ;;
+  esac
+  case $address in
+    fe[89ab][0-9a-f]:*|f[cd][0-9a-f][0-9a-f]:*) bind_class=private ;;
+    *) bind_class=public ;;
+  esac
+}
+
+# Succeeds when the YAML file on stdin sets `mode: password` directly under
+# the top-level `auth` mapping, in block or flow style.
+has_password_auth() {
+  awk -v quote="'" '
+    BEGIN {
+      optional_quote = "[\"" quote "]?"
+      block_mode = "^[ ]*mode[ ]*:[ ]*" optional_quote "password" optional_quote "[ ]*(#.*)?$"
+      flow_mode = "[{,][ ]*mode[ ]*:[ ]*" optional_quote "password" optional_quote "[ ]*[,}]"
+      in_auth = 0
+      child_indent = -1
+      found = 0
+    }
+    { sub(/\r$/, "") }
+    /^[ \t]*(#.*)?$/ { next }
+    {
+      match($0, /^ */)
+      indent = RLENGTH
+      if (indent == 0) {
+        in_auth = 0
+        if ($0 ~ /^auth[ ]*:[ ]*(#.*)?$/) {
+          in_auth = 1
+          child_indent = -1
+        } else if ($0 ~ /^auth[ ]*:[ ]*\{/ && $0 ~ flow_mode) {
+          found = 1
+        }
+        next
+      }
+      if (in_auth) {
+        if (child_indent < 0) child_indent = indent
+        if (indent == child_indent && $0 ~ block_mode) found = 1
+      }
+    }
+    END { exit found ? 0 : 1 }
+  '
+}
+
+# Succeeds when the file is readable by its group or by other users.
+shared_readable() {
+  permissions=$(ls -ld -- "$1" 2>/dev/null) || return 1
+  case $permissions in
+    ????r*|???????r*) return 0 ;;
+  esac
+  return 1
+}
+
+check_errors=0
+check_warnings=0
+check_show_ok=1
+check_to_stderr=0
+
+emit() {
+  case $1 in
+    error) check_errors=$((check_errors + 1)) ;;
+    warning) check_warnings=$((check_warnings + 1)) ;;
+    ok) [ "$check_show_ok" -eq 1 ] || return 0 ;;
+  esac
+  if [ "$check_to_stderr" -eq 1 ]; then
+    printf '%s: %s\n' "$1" "$2" >&2
+  else
+    printf '%s: %s\n' "$1" "$2"
+  fi
+}
+
+# Checks .env and the local configuration file without starting a container.
+local_checks() {
+  read_env GAUNTLET_CONFIG_PATH
+  config_path=${env_value:-./config.yaml}
+  case $config_path in
+    /*) ;;
+    *) config_path=$distribution_dir/${config_path#./} ;;
+  esac
+  config_readable=0
+  password_auth=0
+  if [ -f "$config_path" ] && [ -r "$config_path" ]; then
+    config_readable=1
+    if has_password_auth < "$config_path"; then password_auth=1; fi
+  else
+    emit warning "cannot read the configuration file $config_path on this host; the authentication and permission checks for it were skipped"
+  fi
+
+  read_env GAUNTLET_BIND
+  bind=$env_value
+  if [ "$env_found" -eq 0 ]; then
+    emit ok "GAUNTLET_BIND is unset, so Compose publishes on loopback 127.0.0.1 only"
+  elif [ -z "$bind" ]; then
+    emit error "GAUNTLET_BIND is set but empty; set it to 127.0.0.1 or one private interface address"
+  else
+    case $bind in
+      *:*|\[*) classify_ipv6 "$bind" ;;
+      *) classify_ipv4 "$bind" ;;
+    esac
+    case $bind_class in
+      loopback) emit ok "GAUNTLET_BIND is loopback only ($bind)" ;;
+      wildcard) emit error "GAUNTLET_BIND is a wildcard address ($bind) that publishes the dashboard on every host interface; set it to 127.0.0.1 or one private interface address" ;;
+      public) emit error "GAUNTLET_BIND is a public address ($bind); keep the dashboard on loopback or one private network interface" ;;
+      invalid) emit error "GAUNTLET_BIND is not a literal IPv4 or IPv6 address ($bind)" ;;
+      private)
+        if [ "$password_auth" -eq 1 ]; then
+          emit ok "GAUNTLET_BIND is a private address ($bind) and password authentication is configured"
+        elif [ "$config_readable" -eq 1 ]; then
+          emit warning "GAUNTLET_BIND is a private address ($bind) but the configuration does not enable password authentication; every host on that network can use the dashboard"
+        else
+          emit warning "GAUNTLET_BIND is a private address ($bind) and password authentication could not be confirmed"
+        fi
+        ;;
+    esac
+  fi
+
+  read_env GAUNTLET_IMAGE
+  image=$env_value
+  digest=${image##*@sha256:}
+  if [ -z "$image" ]; then
+    emit error "GAUNTLET_IMAGE is not set"
+  elif [ "$digest" != "$image" ] && [ "${#digest}" -eq 64 ] && case $digest in *[!0-9a-f]*) false ;; *) true ;; esac; then
+    emit ok "GAUNTLET_IMAGE is pinned by digest"
+  else
+    emit warning "GAUNTLET_IMAGE is not pinned by digest; a tag can move, so prefer an image reference ending in @sha256:<digest>"
+  fi
+
+  read_env GAUNTLET_AUTH_SECRET
+  if [ -z "$env_value" ]; then
+    emit ok "GAUNTLET_AUTH_SECRET is empty"
+  elif [ "${#env_value}" -lt 43 ]; then
+    emit error "GAUNTLET_AUTH_SECRET is shorter than 43 characters; clear it, then generate a new one with ./gauntlet run --rm --no-deps gauntlet node dist/auth-cli.js generate-secret"
+  else
+    emit ok "GAUNTLET_AUTH_SECRET has at least 43 characters"
+  fi
+
+  if shared_readable "$environment_file"; then
+    emit warning "$environment_file is readable by other users and holds GAUNTLET_AUTH_SECRET; run chmod 600 on it"
+  else
+    emit ok ".env is private to its owner"
+  fi
+}
+
+ensure_network() {
+  if ! docker network inspect "$shared_network" >/dev/null 2>&1; then
+    if ! docker network create "$shared_network" >/dev/null 2>&1 \
+      && ! docker network inspect "$shared_network" >/dev/null 2>&1; then
+      printf '%s\n' 'Gauntlet could not ensure the shared adapter network.' >&2
+      exit "$EX_UNAVAILABLE"
+    fi
+  fi
+}
+
+compose() {
+  docker compose \
+    --project-name gauntlet \
+    --project-directory "$distribution_dir" \
+    --env-file "$environment_file" \
+    -f "$compose_file" \
+    "$@"
+}
+
+run_check() {
+  check_json=0
+  check_strict=0
+  for argument do
+    case $argument in
+      --json) check_json=1 ;;
+      --strict) check_strict=1 ;;
+      --probe) ;;
+      *) usage >&2; exit "$EX_USAGE" ;;
+    esac
+  done
+  check_to_stderr=$check_json
+
+  local_checks
+  ensure_network
+
+  # The script is fixed text; the flags reach it as positional parameters.
+  set +e
+  compose run --rm --no-deps -T gauntlet \
+    sh -c 'if [ -f dist/check-cli.js ]; then exec node dist/check-cli.js "$@"; fi; exit 86' \
+    gauntlet-check "$@"
+  image_status=$?
+  set -e
+
+  if [ "$image_status" -eq "$EX_CHECK_MISSING" ]; then
+    emit warning "the configured image predates the in-image check (dist/check-cli.js is missing), so only the local checks ran"
+    image_status=0
+  fi
+  if [ "$image_status" -ne 0 ] && [ "$image_status" -ne 1 ]; then
+    exit "$image_status"
+  fi
+  if [ "$image_status" -eq 1 ] || [ "$check_errors" -gt 0 ] \
+    || { [ "$check_strict" -eq 1 ] && [ "$check_warnings" -gt 0 ]; }; then
+    exit 1
+  fi
+  exit 0
+}
+
+run_config() {
+  for argument do
+    case $argument in
+      -o*|--output|--output=*)
+        printf '%s\n' 'Gauntlet config writes only to stdout so the signing secret can be masked; redirect stdout instead of using --output.' >&2
+        exit "$EX_USAGE"
+        ;;
+    esac
+  done
+  read_env GAUNTLET_AUTH_SECRET
+  if [ -z "$env_value" ]; then
+    exec docker compose \
+      --project-name gauntlet \
+      --project-directory "$distribution_dir" \
+      --env-file "$environment_file" \
+      -f "$compose_file" \
+      config "$@"
+  fi
+  # Replace every literal occurrence of the secret on stdout; Compose's exit
+  # status travels around the filter on descriptor 3.
+  config_status=$(
+    {
+      {
+        set +e
+        compose config "$@"
+        printf '%s\n' "$?" >&3
+      } | GAUNTLET_WRAPPER_MASK=$env_value awk '
+        BEGIN { secret = ENVIRON["GAUNTLET_WRAPPER_MASK"]; size = length(secret) }
+        {
+          rest = $0
+          masked = ""
+          while ((position = index(rest, secret)) > 0) {
+            masked = masked substr(rest, 1, position - 1) "********"
+            rest = substr(rest, position + size)
+          }
+          print masked rest
+        }
+      ' >&4
+    } 3>&1
+  )
+  exit "$config_status"
+}
+
 if [ "$#" -eq 0 ]; then
   usage >&2
   exit "$EX_USAGE"
@@ -123,6 +464,8 @@ case "$command_name" in
     fi
     initialize
     exit 0
+    ;;
+  check)
     ;;
   attach|bridge|build|commit|config|cp|create|down|events|exec|export|images|kill|logs|ls|pause|port|ps|publish|pull|push|restart|rm|run|scale|start|stats|stop|top|unpause|up|version|volumes|wait|watch)
     ;;
@@ -169,14 +512,32 @@ unset \
   GAUNTLET_TARGETS_JSON
 
 case "$command_name" in
-  create|run|scale|up|watch)
-    if ! docker network inspect "$shared_network" >/dev/null 2>&1; then
-      if ! docker network create "$shared_network" >/dev/null 2>&1 \
-        && ! docker network inspect "$shared_network" >/dev/null 2>&1; then
-        printf '%s\n' 'Gauntlet could not ensure the shared adapter network.' >&2
-        exit "$EX_UNAVAILABLE"
-      fi
+  check)
+    shift
+    run_check "$@"
+    ;;
+  config)
+    shift
+    exec 4>&1
+    run_config "$@"
+    ;;
+esac
+
+case "$command_name" in
+  create|restart|run|scale|start|up|watch)
+    check_show_ok=0
+    check_to_stderr=1
+    local_checks
+    if [ "$check_errors" -gt 0 ]; then
+      printf 'Gauntlet refused to run %s: fix the errors above; see docs/safety/hardening.md.\n' "$command_name" >&2
+      exit "$EX_CONFIG"
     fi
+    ;;
+esac
+
+case "$command_name" in
+  create|run|scale|up|watch)
+    ensure_network
     ;;
 esac
 

@@ -25,6 +25,20 @@ const HASHED_ASSET = /^.+-[A-Za-z0-9_-]{8,}\.([A-Za-z0-9]+)$/;
  */
 export const FRAME_ANCESTORS_NONE = "frame-ancestors 'none'";
 
+/**
+ * The document policy of Gauntlet's own HTML, completed by a `frame-ancestors` directive. The
+ * built dashboard and widget load only their own hashed scripts, styles and fonts and call only
+ * their own origin, without inline scripts or eval. Styles allow `'unsafe-inline'` because the
+ * Radix UI scroll lock injects a `<style>` element at runtime.
+ */
+export const DOCUMENT_POLICY = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+  + "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
+/** The complete `Content-Security-Policy` of an HTML response that the given frame policy may embed. */
+export function contentSecurityPolicy(framePolicy: string): string {
+  return `${DOCUMENT_POLICY}; ${framePolicy}`;
+}
+
 function widgetFilesMissing(): TypeError {
   return new TypeError("Widget files are missing");
 }
@@ -112,7 +126,7 @@ export async function registerWidget(
   }));
   app.get("/widget/", (request, reply) => sendCached(request, reply, panel, {
     "content-type": "text/html; charset=utf-8",
-    "content-security-policy": framePolicy,
+    "content-security-policy": contentSecurityPolicy(framePolicy),
   }));
   app.get("/widget/config.json", (_request, reply) => reply
     .header("cache-control", "no-cache")
@@ -138,7 +152,7 @@ export async function registerWidget(
             : "no-cache",
         );
         if (name.toLowerCase().endsWith(".html")) {
-          reply.header("content-security-policy", FRAME_ANCESTORS_NONE);
+          reply.header("content-security-policy", contentSecurityPolicy(FRAME_ANCESTORS_NONE));
         }
       },
     });

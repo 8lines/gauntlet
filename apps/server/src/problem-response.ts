@@ -4,6 +4,12 @@ import type { Socket } from "node:net";
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { safeProblem } from "./safe-problem.js";
 
+/** Sent on every response, including probes, problems and hijacked (MCP, streaming) replies. */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+});
+
 export const INVALID_PATH_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:invalid-path",
   title: "Invalid path",
@@ -18,6 +24,11 @@ export const INVALID_REQUEST_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:invalid-request",
   title: "Invalid request",
   status: 400,
+});
+export const REQUEST_TIMEOUT_PROBLEM: Problem = Object.freeze({
+  type: "urn:gauntlet:problem:request-timeout",
+  title: "Request timeout",
+  status: 408,
 });
 export const PAYLOAD_TOO_LARGE_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:payload-too-large",
@@ -58,6 +69,11 @@ export const CROSS_SITE_REQUEST_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:cross-site-request",
   title: "Cross-site request rejected",
   status: 403,
+});
+export const HOST_NOT_ALLOWED_PROBLEM: Problem = Object.freeze({
+  type: "urn:gauntlet:problem:host-not-allowed",
+  title: "Host not allowed",
+  status: 421,
 });
 export const TARGET_NOT_FOUND_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:target-not-found",
@@ -110,20 +126,23 @@ export function sendProblem(reply: FastifyReply, problem: Problem): FastifyReply
 export function sendBadUrlProblem(response: ServerResponse): void {
   const document = JSON.stringify(safeProblem(INVALID_PATH_PROBLEM));
   response.writeHead(400, {
+    ...SECURITY_HEADERS,
     "content-type": "application/problem+json; charset=utf-8",
     "content-length": Buffer.byteLength(document),
   });
   response.end(document);
 }
 
-export function sendClientErrorProblem(socket: Socket): void {
+export function sendClientErrorProblem(socket: Socket, error?: unknown): void {
   if (!socket.writable || socket.destroyed) {
     return;
   }
-  const document = JSON.stringify(safeProblem(INVALID_REQUEST_PROBLEM));
+  const timedOut = (error as { readonly code?: unknown } | undefined)?.code === "ERR_HTTP_REQUEST_TIMEOUT";
+  const document = JSON.stringify(safeProblem(timedOut ? REQUEST_TIMEOUT_PROBLEM : INVALID_REQUEST_PROBLEM));
   socket.end([
-    "HTTP/1.1 400 Bad Request",
+    timedOut ? "HTTP/1.1 408 Request Timeout" : "HTTP/1.1 400 Bad Request",
     "content-type: application/problem+json; charset=utf-8",
+    ...Object.entries(SECURITY_HEADERS).map(([name, value]) => `${name}: ${value}`),
     `content-length: ${Buffer.byteLength(document)}`,
     "connection: close",
     "",

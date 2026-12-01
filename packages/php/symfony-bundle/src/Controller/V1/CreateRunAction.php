@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace EightLines\Gauntlet\SymfonyBundle\Controller\V1;
 
+use EightLines\Gauntlet\SymfonyBundle\Controller\AdapterController;
 use EightLines\Gauntlet\Core\Problem\Problem;
 use EightLines\Gauntlet\SymfonyBundle\Http\EnvelopeMapper;
 use EightLines\Gauntlet\SymfonyBundle\Http\CapabilityResponseValidator;
@@ -16,7 +17,7 @@ use EightLines\Gauntlet\SymfonyBundle\Run\AdapterRunManager;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class CreateRunAction
+final readonly class CreateRunAction implements AdapterController
 {
     public function __construct(
         private SymfonyAdapterCatalog $catalog,

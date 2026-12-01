@@ -132,3 +132,31 @@ test("the seven App Router method exports share typed dispatch and HEAD is bodyl
     }
   }
 });
+
+test("bridge inherits the runtime production guard and stays disabled on a Vercel production deployment", async (t) => {
+  const errors = t.mock.method(console, "error", () => undefined);
+  const saved = process.env.VERCEL_ENV;
+  let catalogReads = 0;
+  const catalog = new Proxy({}, {
+    get() {
+      catalogReads += 1;
+      throw new Error("catalog read");
+    },
+  }) as never;
+  process.env.VERCEL_ENV = "production";
+  let route: ReturnType<typeof createGauntletRouteHandler>;
+  try {
+    route = createGauntletRouteHandler({ enabled: true, catalog });
+  } finally {
+    if (saved === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = saved;
+  }
+  for (const path of ["/_gauntlet/v1/health", "/_gauntlet/v1/manifest"]) {
+    const response = await route(new Request(`http://next${path}`));
+    assert.equal(response.status, 503, path);
+    assert.equal((await response.json()).type, "urn:gauntlet:problem:adapter-disabled", path);
+  }
+  assert.equal(catalogReads, 0);
+  assert.equal(errors.mock.callCount(), 1);
+  assert.match(String(errors.mock.calls[0]!.arguments[0]), /\bVERCEL_ENV\b/);
+});

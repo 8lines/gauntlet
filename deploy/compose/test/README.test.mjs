@@ -124,7 +124,7 @@ test("runbook has the complete non-production operating contract", async () => {
   }
 
   for (const required of [
-    "v0.1 has no authentication",
+    "Authentication is off unless",
     "one replica",
     "process-local",
     "127.0.0.1",
@@ -140,6 +140,9 @@ test("runbook has the complete non-production operating contract", async () => {
     "does not remove the external `gauntlet` network",
     "disabled independently in production",
     "binding is not authentication",
+    "`./gauntlet check`",
+    "there is no override",
+    "bypass host firewalls",
     "daemon host",
   ]) assert.ok(markdown.includes(required), required);
 
@@ -189,7 +192,7 @@ test("runbook exposes exact bounded lifecycle and application fragments", async 
   ]);
   assert.deepEqual(blocks.get("first-install"), {
     language: "sh",
-    text: "./gauntlet init\n# Edit .env and config.yaml, then review the declared non-production environment.\n./gauntlet up -d --wait\n./gauntlet ps\n",
+    text: "./gauntlet init\n# Edit .env and config.yaml, then review the declared non-production environment.\n./gauntlet check\n./gauntlet up -d --wait\n./gauntlet ps\n",
   });
   assert.equal(blocks.get("config-reload")?.text, "./gauntlet restart\n");
   assert.equal(blocks.get("recreate")?.text, "./gauntlet up -d --wait\n");

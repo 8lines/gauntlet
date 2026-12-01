@@ -50,6 +50,7 @@ stderr; configuration errors use bounded, code-only diagnostics.
 | `GAUNTLET_WIDGET_DIR` | unset | Directory containing a built, regular `index.html`, `loader.js` and optional `assets/`. Read at startup; required when `widget.enabled` is `true` in the v1 configuration, otherwise ignored. |
 | `GAUNTLET_AUTH_SECRET` | unset | Signing secret for sessions and tokens, hex or base64url, at least 32 bytes. Required when `auth.mode` in the v1 configuration is not `none`, otherwise ignored. Generate one with `node dist/auth-cli.js generate-secret`; rotating it signs everyone out. |
 | `GAUNTLET_BASE_PATH` | unset | URL path prefix every route is served under, such as `/tester`; overrides the configuration's `basePath` when set to a non-empty value. An invalid value fails startup. Unset or empty uses `basePath` from the configuration, whose default `""` serves at the root. See [base path](#base-path). |
+| `GAUNTLET_ALLOWED_HOSTS` | unset | Comma-separated host names, IP addresses (IPv6 in brackets) or `host:port` entries, matched case-insensitively, that a request's `Host` header must match; an entry without a port matches any port. Loopback names (`localhost`, `127.0.0.1`, `[::1]`) and the host of `auth.publicUrl` are always allowed. Any other Host receives `421` with the `host-not-allowed` problem, except `/health` and `/ready`, which stay open for probes. Protects against DNS rebinding. A malformed entry, an empty entry or a wildcard fails startup. Unset or blank accepts any Host. |
 | `GAUNTLET_DATA_DIR` | unset | Existing, writable directory for Gauntlet's SQLite database, `gauntlet.sqlite`, which stores pinned operations. A missing or read-only directory fails startup. Unset keeps the database in memory: pins are lost on restart and startup emits a `GAUNTLET_DATA_EPHEMERAL` warning. |
 
 Environment values are read as direct process-owned string values. Invalid or
@@ -90,16 +91,70 @@ is never read.
 | Method | Route | Response | Cache | Notes |
 | --- | --- | --- | --- | --- |
 | `GET` | `/widget/loader.js` | `text/javascript; charset=utf-8` | `no-cache`, strong `ETag` | `Cross-Origin-Resource-Policy: cross-origin`, `X-Content-Type-Options: nosniff`; no CORS headers. |
-| `GET` | `/widget/` | `text/html; charset=utf-8` | `no-cache`, strong `ETag` | `Content-Security-Policy: frame-ancestors <configured target origins>` (or `'none'` when no target declares `widget.origins`). |
+| `GET` | `/widget/` | `text/html; charset=utf-8` | `no-cache`, strong `ETag` | The [document policy](#security-headers) with `frame-ancestors <configured target origins>` (or `'none'` when no target declares `widget.origins`). |
 | `GET` | `/widget/config.json` | `application/json; charset=utf-8` | `no-cache` | `{ "targets": { "<id>": ["<origin>", ...] } }`, one entry per target with `widget.origins`. |
 | `GET` | `/widget/assets/<file>` | as served | `public, max-age=31536000, immutable` for content-hashed filenames (`name-<hash>.ext`), otherwise `no-cache` | 404 when `assets/` is absent or the file is missing. |
 
 Only an exact `If-None-Match` match returns `304`; anything else, including a
 weak comparator or a stale value, re-sends the full body. Unknown widget
 paths and non-`GET` methods never reach the panel or the dashboard SPA
-fallback. The dashboard's own HTML responses always send
-`Content-Security-Policy: frame-ancestors 'none'`; only the widget panel may
-be framed, and only by the origins its targets configure.
+fallback. The dashboard's own HTML responses always send the
+[document policy](#security-headers) with `frame-ancestors 'none'`; only the
+widget panel may be framed, and only by the origins its targets configure.
+
+## Security headers
+
+Every response, including probes, problems, the MCP endpoint and event
+streams, carries `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: no-referrer`. HTML responses (the dashboard and the widget
+panel) also send:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors <policy>
+```
+
+The built pages load only their own hashed scripts, styles and fonts and call
+only their own origin; styles allow `'unsafe-inline'` because the dialog scroll
+lock adds a `<style>` element at runtime.
+
+Unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`) on `/api` and `/mcp` are
+refused with `403` and the `cross-site-request` problem (a JSON-RPC error on
+`/mcp`) when the request has `Sec-Fetch-Site: cross-site`, or an `Origin` whose
+host and port match neither the request's `Host`, an entry of
+`GAUNTLET_ALLOWED_HOSTS`, nor `auth.publicUrl`. This applies with
+authentication off too. Requests without `Origin`, such as `curl` or API
+clients, requests with an `Authorization` header and origins in
+`GAUNTLET_MCP_ALLOWED_ORIGINS_JSON` (on `/mcp`) are not affected.
+
+A client has 120 seconds to send a complete request, headers and body;
+slower requests receive `408`. Responses, such as run event streams, may last
+longer.
+
+## Preflight check
+
+`node dist/check-cli.js` loads the configuration exactly as the server does
+(`GAUNTLET_CONFIG_FILE` and the `GAUNTLET_*` environment) without opening a
+listener, and reports hardening problems. In the container image run it as
+`docker compose exec gauntlet node dist/check-cli.js` or
+`kubectl exec deploy/<deployment> -- node dist/check-cli.js`.
+
+```sh
+node dist/check-cli.js [--json] [--strict] [--probe]
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--json` | Prints `{ "checks": [...], "summary": { "errors": n, "warnings": n } }`; each check has `id`, `severity` (`error`, `warning` or `info`), `message` and `docs`. |
+| `--strict` | Exits `1` on warnings too. |
+| `--probe` | Resolves adapter host names through DNS, and requests the adapter health and manifest routes (canonical, duplicate-slash and `%5F`-encoded variants) on every target's `publicUrl`, without credentials or redirects and with a 5 second timeout. |
+
+It exits `0` without errors, `1` with at least one error (or warning with
+`--strict`), and `2` on a usage error or a configuration the server would
+refuse (reported as `config-invalid`). Secret values are never printed. The
+checks are `config-invalid`, `environment-name-ambiguous`, `auth-disabled`,
+`auth-secret-weak`, `auth-public-url-plaintext`, `mcp-without-auth`,
+`mcp-origin-wildcard`, `allowed-hosts-unset`, `adapter-public-address`,
+`adapter-on-public-origin` and, with `--probe`, `adapter-reachable-publicly`.
 
 ## Liveness and readiness
 

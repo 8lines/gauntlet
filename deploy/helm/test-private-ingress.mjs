@@ -21,6 +21,33 @@ const privateAlbIngress = {
   tls: [],
 };
 
+const PASSWORD_HASH = `scrypt$16384$8$1$${Buffer.alloc(16, 1).toString("base64url")}$${Buffer.alloc(32, 2).toString("base64url")}`;
+
+// Password authentication with a referenced signing secret: every ingress class except
+// Tailscale requires it, so shape tests render with it to isolate the shape under test.
+const passwordAuth = {
+  auth: { existingSecret: "gauntlet-auth" },
+  config: {
+    auth: {
+      mode: "password",
+      publicUrl: "https://gauntlet.staging.internal",
+      password: { shared: { hash: PASSWORD_HASH } },
+    },
+  },
+};
+
+const reviewedNginxIngress = {
+  enabled: true,
+  className: "private-nginx",
+  reviewedPrivateClass: "private-nginx",
+  annotations: {},
+  hosts: [{
+    host: "gauntlet.staging.internal",
+    paths: [{ path: "/", pathType: "Prefix" }],
+  }],
+  tls: [],
+};
+
 const tailscaleIngress = {
   enabled: true,
   className: "tailscale",
@@ -36,17 +63,18 @@ function renderIngress(ingress, options = {}) {
     expectedStatus = 0,
     extraArgs = [],
     kubeVersion = "1.35.0",
+    values = passwordAuth,
   } = options;
   return render([stagingValues, "-"], extraArgs, {
     expectedStatus,
-    input: stringify({ ingress }),
+    input: stringify({ ...values, ingress }),
     kubeVersion,
   });
 }
 
-function rejectIngress(ingress, label, kubeVersion = "1.35.0") {
+function rejectIngress(ingress, label, kubeVersion = "1.35.0", values = passwordAuth) {
   assert.deepEqual(
-    renderIngress(ingress, { expectedStatus: 1, kubeVersion }),
+    renderIngress(ingress, { expectedStatus: 1, kubeVersion, values }),
     [],
     label,
   );
@@ -105,10 +133,16 @@ test("the private ALB example renders one exact internal Ingress on every mainta
       "app.kubernetes.io/managed-by": "Helm",
     });
     assert.deepEqual(ingress.metadata.annotations, {
+      "alb.ingress.kubernetes.io/certificate-arn":
+        "arn:aws:acm:eu-west-1:111122223333:certificate/00000000-0000-0000-0000-000000000000",
       "alb.ingress.kubernetes.io/inbound-cidrs": "10.0.0.0/8",
+      "alb.ingress.kubernetes.io/listen-ports": '[{"HTTPS":443}]',
       "alb.ingress.kubernetes.io/scheme": "internal",
       "alb.ingress.kubernetes.io/target-type": "ip",
     });
+    const configuration = parse(resources.find(({ kind }) => kind === "ConfigMap").data["config.yaml"]);
+    assert.equal(configuration.auth.mode, "password");
+    assert.equal(configuration.auth.publicUrl, "https://gauntlet.staging.internal");
     assert.deepEqual(ingress.spec, {
       ingressClassName: "alb",
       rules: [{
@@ -170,6 +204,7 @@ test("generic controllers preserve rule, path, TLS, annotation, and numbered bac
   const ingress = onlyIngress(renderIngress({
     enabled: true,
     className: "private-nginx",
+    reviewedPrivateClass: "private-nginx",
     annotations: {
       "example.internal/owner": "test-team",
       "nginx.ingress.kubernetes.io/ssl-redirect": "true",
@@ -234,6 +269,7 @@ test("ordinary ingress rejects host, path, and TLS ambiguity", () => {
     ["hostless ordinary rule", {
       enabled: true,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [{ paths: [{ path: "/", pathType: "Prefix" }] }],
       tls: [],
@@ -241,6 +277,7 @@ test("ordinary ingress rejects host, path, and TLS ambiguity", () => {
     ["duplicate rule hosts", {
       enabled: true,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [
         { host: "duplicate.staging.internal", paths: [{ path: "/one", pathType: "Prefix" }] },
@@ -251,6 +288,7 @@ test("ordinary ingress rejects host, path, and TLS ambiguity", () => {
     ["duplicate paths with different path types", {
       enabled: true,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [{
         host: "gauntlet.staging.internal",
@@ -264,6 +302,7 @@ test("ordinary ingress rejects host, path, and TLS ambiguity", () => {
     ["globally duplicate TLS host", {
       enabled: true,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [{
         host: "gauntlet.staging.internal",
@@ -277,6 +316,7 @@ test("ordinary ingress rejects host, path, and TLS ambiguity", () => {
     ["TLS host without a matching rule", {
       enabled: true,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [{
         host: "gauntlet.staging.internal",
@@ -589,6 +629,7 @@ test("public and ambiguous settings fail on every maintained Kubernetes line", (
     ["duplicate host", {
       enabled: true,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [
         { host: "duplicate.staging.internal", paths: [{ path: "/", pathType: "Prefix" }] },
@@ -610,6 +651,7 @@ test("unsafe dormant ingress settings fail before the enabled branch", () => {
     ["disabled ordinary hostless rule", {
       enabled: false,
       className: "private-nginx",
+      reviewedPrivateClass: "private-nginx",
       annotations: {},
       hosts: [{ paths: [{ path: "/", pathType: "Prefix" }] }],
       tls: [],
@@ -680,4 +722,63 @@ test("validation failures expose only fixed diagnostics", async () => {
     source.lastIndexOf("fail") < source.indexOf("{{- if .Values.ingress.enabled }}"),
     true,
   );
+});
+
+test("ingress classes other than tailscale and alb require an exact privacy review value", () => {
+  for (const className of ["nginx", "traefik", "gce", "alb-public", "private-nginx"]) {
+    const ingress = { ...reviewedNginxIngress, className, reviewedPrivateClass: className };
+    assert.equal(onlyIngress(renderIngress(ingress)).spec.ingressClassName, className);
+
+    const { reviewedPrivateClass: _reviewed, ...unreviewed } = ingress;
+    rejectIngress(unreviewed, `${className} without review`);
+    rejectIngress({ ...ingress, reviewedPrivateClass: "" }, `${className} with an empty review`);
+    rejectIngress({ ...ingress, reviewedPrivateClass: `${className}-internal` }, `${className} with another review`);
+    rejectIngress({ ...ingress, reviewedPrivateClass: "alb" }, `${className} reviewed as alb`);
+    rejectIngress({ ...unreviewed, enabled: false }, `disabled ${className} without review`);
+  }
+});
+
+test("every ingress class except tailscale requires password authentication", () => {
+  const none = { config: { auth: { mode: "none" } } };
+  for (const [label, ingress] of [
+    ["private ALB", privateAlbIngress],
+    ["reviewed private class", reviewedNginxIngress],
+  ]) {
+    rejectIngress(ingress, `${label} without auth`, "1.35.0", {});
+    rejectIngress(ingress, `${label} with auth mode none`, "1.35.0", none);
+    rejectIngress(ingress, `${label} with only a signing secret`, "1.35.0", { auth: passwordAuth.auth });
+    assert.doesNotThrow(() => onlyIngress(renderIngress(ingress)), label);
+    // A disabled ingress renders nothing, so it needs no authentication.
+    assert.equal(
+      renderIngress({ ...ingress, enabled: false }, { values: {} }).some(({ kind }) => kind === "Ingress"),
+      false,
+      `disabled ${label}`,
+    );
+  }
+
+  for (const values of [{}, none, passwordAuth]) {
+    assert.equal(onlyIngress(renderIngress(tailscaleIngress, { values })).spec.ingressClassName, "tailscale");
+  }
+});
+
+test("the template refuses an enabled ingress without a class even without schema validation", () => {
+  helm([
+    "template",
+    "gauntlet",
+    helmChart,
+    "--namespace",
+    "acme-staging",
+    "--kube-version",
+    "1.35.0",
+    "--skip-schema-validation",
+    "-f",
+    stagingValues,
+    "-f",
+    "-",
+  ], 1, {
+    input: stringify({
+      ...passwordAuth,
+      ingress: { ...reviewedNginxIngress, className: "", reviewedPrivateClass: "" },
+    }),
+  });
 });

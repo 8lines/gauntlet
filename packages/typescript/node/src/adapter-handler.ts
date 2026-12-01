@@ -16,6 +16,7 @@ import {
 } from "@8lines/gauntlet-typescript-core";
 import {
   canonicalizeForRevision,
+  findProductionSignal,
   isProtocolId,
   resolveSemanticsAreValid,
   runSemanticsAreValid,
@@ -26,6 +27,7 @@ import {
   type JsonValue,
   type OperationDefinition,
   type Problem,
+  type ProductionSignal,
   type ProtocolRequirements,
   type Run,
   type RunEvent,
@@ -497,15 +499,42 @@ function internalError(): Response {
   } as Problem);
 }
 
+function runtimeProductionSignal(): ProductionSignal | undefined {
+  const runtime = (globalThis as { readonly process?: { readonly env?: Readonly<Record<string, string | undefined>> } })
+    .process;
+  const environment = runtime?.env;
+  return environment === undefined ? undefined : findProductionSignal(environment);
+}
+
+// There is deliberately no option to skip this check: a runtime that its platform marks as
+// production never serves the adapter, whatever the application configuration says.
+function enabledOutsideProduction(requested: boolean): boolean {
+  if (!requested) return false;
+  let signal: ProductionSignal | undefined;
+  try {
+    signal = runtimeProductionSignal();
+  } catch {
+    console.error("Gauntlet adapter disabled: the runtime environment variables cannot be read.");
+    return false;
+  }
+  if (signal === undefined) return true;
+  console.error(
+    `Gauntlet adapter disabled: ${signal.variable}=${JSON.stringify(signal.value)} marks this runtime as production.`,
+  );
+  return false;
+}
+
 export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): AdapterFetchHandler {
-  if (options.enabled === true) ownSafeCatalogManifest(options.catalog.manifest());
+  const enabled = enabledOutsideProduction(options.enabled === true);
+  const catalog = options.catalog;
+  if (enabled) ownSafeCatalogManifest(catalog.manifest());
   const now = options.now ?? (() => new Date().toISOString());
   const schemaValidator = options.schemaValidator ?? createAjvSchemaValidator();
 
   const dispatch: AdapterFetchHandler = async (boundary) => {
     const target = boundary.kind === "raw" ? boundary.rawTarget : boundary.normalizedTarget;
     if (!isAdapterTarget(target)) return routeNotFound();
-    if (options.enabled !== true) return disabled();
+    if (!enabled) return disabled();
     if ((boundary.kind === "raw" && !target.startsWith("/")) || hasUnsafeRawSyntax(target)) {
       return invalidPath();
     }
@@ -519,19 +548,19 @@ export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): 
     try {
       if (segments[0] === "health") {
         return request.method === "GET"
-          ? jsonResponse(ownCanonicalAdapterHealth(options.catalog.health()))
+          ? jsonResponse(ownCanonicalAdapterHealth(catalog.health()))
           : methodNotAllowed();
       }
       if (segments[0] === "manifest") {
         if (request.method !== "GET") return methodNotAllowed();
-        const value = ownSafeCatalogManifest(options.catalog.manifest());
+        const value = ownSafeCatalogManifest(catalog.manifest());
         const headers = revisionHeaders(value);
         return notModified(request, headers) ?? jsonResponse(value, 200, headers);
       }
       if (segments[0] === "operations" && segments.length === 2) {
         if (request.method !== "GET") return methodNotAllowed();
-        const manifest = ownSafeCatalogManifest(options.catalog.manifest());
-        const value = ownCatalogOperation(options.catalog, manifest, segments[1]!);
+        const manifest = ownSafeCatalogManifest(catalog.manifest());
+        const value = ownCatalogOperation(catalog, manifest, segments[1]!);
         if (value === undefined) return notFound("operation");
         const headers = revisionHeaders(value);
         return notModified(request, headers) ?? jsonResponse(value, 200, headers);
@@ -540,25 +569,25 @@ export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): 
         if (request.method !== "POST") return methodNotAllowed();
         const body = await readJsonObject(request);
         if (!body.ok) return problemResponse(body.problem);
-        const result = await options.catalog.createRun(segments[1]!, body.value as never);
+        const result = await catalog.createRun(segments[1]!, body.value as never);
         if (!result.ok) return catalogProblemResponse(result.problem);
-        const run = await ownCatalogRun(result.run, options.catalog, schemaValidator, {
+        const run = await ownCatalogRun(result.run, catalog, schemaValidator, {
           operationId: segments[1]!,
         });
         return jsonResponse(run, createdStatus(run));
       }
       if (segments[0] === "runs" && segments.length === 2) {
         if (request.method !== "GET") return methodNotAllowed();
-        const supplied = await options.catalog.run(segments[1]!);
+        const supplied = await catalog.run(segments[1]!);
         if (supplied === undefined) return notFound("run");
-        const run = await ownCatalogRun(supplied, options.catalog, schemaValidator, {
+        const run = await ownCatalogRun(supplied, catalog, schemaValidator, {
           runId: segments[1]!,
         });
         return jsonResponse(run);
       }
       if (segments[0] === "data-sources") {
         if (request.method !== "POST") return methodNotAllowed();
-        const manifest = ownSafeCatalogManifest(options.catalog.manifest());
+        const manifest = ownSafeCatalogManifest(catalog.manifest());
         if (!manifest.dataSources.some(({ id }) => id === segments[1])) {
           return notFound("data source");
         }
@@ -567,11 +596,11 @@ export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): 
         try {
           if (segments[2] === "query") {
             return jsonResponse(ownCanonicalDataSourcePage(
-              await options.catalog.queryDataSource(segments[1]!, body.value as never),
+              await catalog.queryDataSource(segments[1]!, body.value as never),
             ));
           }
           const value = ownCanonicalDataSourceResolveResponse(
-            await options.catalog.resolveDataSource(segments[1]!, body.value as never),
+            await catalog.resolveDataSource(segments[1]!, body.value as never),
           );
           if (!resolveSemanticsAreValid(body.value as never, value)) {
             throw new TypeError("Catalog data source resolve response is invalid");
@@ -585,37 +614,37 @@ export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): 
       }
       if (segments[0] === "uploads") {
         if (request.method !== "POST") return methodNotAllowed();
-        const unavailable = unavailableCapability(options.catalog, "gauntlet-uploads@1");
+        const unavailable = unavailableCapability(catalog, "gauntlet-uploads@1");
         if (unavailable !== undefined) return unavailable;
         const multipart = await readMultipartFile(request);
         if (!multipart.ok) return problemResponse(multipart.problem);
-        const result = await options.catalog.createUpload(multipart.file);
+        const result = await catalog.createUpload(multipart.file);
         return result.ok
           ? jsonResponse(ownCanonicalUploadResponse(result.value), 201)
           : catalogProblemResponse(result.problem, "gauntlet-uploads@1");
       }
       if (segments[0] === "runs" && segments[2] === "cancel") {
         if (request.method !== "POST") return methodNotAllowed();
-        const unavailable = unavailableCapability(options.catalog, "gauntlet-run-cancellation@1");
+        const unavailable = unavailableCapability(catalog, "gauntlet-run-cancellation@1");
         if (unavailable !== undefined) return unavailable;
-        const result = await options.catalog.cancelRun(segments[1]!);
+        const result = await catalog.cancelRun(segments[1]!);
         if (!result.ok) {
           return catalogProblemResponse(result.problem, "gauntlet-run-cancellation@1");
         }
-        const run = await ownCatalogRun(result.value, options.catalog, schemaValidator, {
+        const run = await ownCatalogRun(result.value, catalog, schemaValidator, {
           runId: segments[1]!,
         });
         return jsonResponse(run, 202);
       }
       if (segments[0] === "runs" && segments[2] === "events") {
         if (request.method !== "GET") return methodNotAllowed();
-        const unavailable = unavailableCapability(options.catalog, "gauntlet-run-sse@1");
+        const unavailable = unavailableCapability(catalog, "gauntlet-run-sse@1");
         if (unavailable !== undefined) return unavailable;
         const lastEventId = request.headers.get("last-event-id");
         if (lastEventId !== null && !isProtocolId(lastEventId)) {
           return invalidLastEventId();
         }
-        const result = await options.catalog.runEvents(
+        const result = await catalog.runEvents(
           segments[1]!,
           lastEventId ?? undefined,
         );
@@ -624,7 +653,7 @@ export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): 
               result.value,
               (event) => ownCatalogRunEvent(
                 event,
-                options.catalog,
+                catalog,
                 schemaValidator,
                 segments[1]!,
               ),
@@ -633,9 +662,9 @@ export function createAdapterFetchHandler(options: AdapterFetchHandlerOptions): 
       }
       if (segments[0] === "runs") {
         if (request.method !== "POST") return methodNotAllowed();
-        const unavailable = unavailableCapability(options.catalog, "gauntlet-session-launch@1");
+        const unavailable = unavailableCapability(catalog, "gauntlet-session-launch@1");
         if (unavailable !== undefined) return unavailable;
-        const result = await options.catalog.launchSession(segments[1]!, segments[3]!);
+        const result = await catalog.launchSession(segments[1]!, segments[3]!);
         if (!result.ok) {
           return catalogProblemResponse(result.problem, "gauntlet-session-launch@1");
         }

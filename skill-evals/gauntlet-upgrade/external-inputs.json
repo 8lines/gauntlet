@@ -3,11 +3,11 @@
   "sourceFiles": [
     {
       "path": "deploy/compose/README.md",
-      "sha256": "0020ab0da2e3417b73c57809747eb0161c3144120ca88cac964a94f6122bb404"
+      "sha256": "47af17d0bd5a564085573e85dfbdc48f697d6823623b71ddc1e926d91d03c841"
     },
     {
       "path": "deploy/helm/README.md",
-      "sha256": "9d17d3b85ad6d633ffd35ca968b2cb96211dbefce01f3151477f07ae514952d2"
+      "sha256": "c33ad24aaa1cb57383ae47f4b765dd60d264ea8e8321aabeefdd6528cbf0ca77"
     },
     {
       "path": "docs/releases/rollback.md",

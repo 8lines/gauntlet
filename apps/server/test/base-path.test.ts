@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { createApp, type CreateAppOptions } from "../src/app.js";
+import { createApp, DASHBOARD_CONTENT_SECURITY_POLICY, type CreateAppOptions } from "../src/app.js";
 import { injectBasePath, isBasePath } from "../src/base-path.js";
+import { contentSecurityPolicy } from "../src/widget.js";
 import { basePathConfiguration, createConfiguredApp } from "../src/main.js";
 import { passwordAuth, passwords } from "./support/auth.js";
 import { serverEnvironment } from "./support/environment.js";
@@ -168,7 +169,7 @@ test("the dashboard index carries the base path on the root, index and client-si
         const response = await app.inject({ method: "GET", url, headers: html });
         assert.equal(response.statusCode, 200, url);
         assert.match(String(response.headers["content-type"]), /^text\/html/, url);
-        assert.equal(response.headers["content-security-policy"], "frame-ancestors 'none'", url);
+        assert.equal(response.headers["content-security-policy"], DASHBOARD_CONTENT_SECURITY_POLICY, url);
         assert.equal(response.headers["cache-control"], "no-cache", url);
         const body = response.body;
         assert.equal(body.match(/<base\b/g)?.length, 1, url);
@@ -210,7 +211,7 @@ test("the widget loader, panel, assets and configuration are served under the ba
 
       const panel = await app.inject({ method: "GET", url: "/tester/widget/" });
       assert.equal(panel.statusCode, 200);
-      assert.equal(panel.headers["content-security-policy"], "frame-ancestors https://shop.dev.example");
+      assert.equal(panel.headers["content-security-policy"], contentSecurityPolicy("frame-ancestors https://shop.dev.example"));
       assert.match(panel.body, /<head><meta name="gauntlet-base-path" content="\/tester"><\/head>/);
       assert.doesNotMatch(panel.body, /<base\b/);
       const cached = await app.inject({

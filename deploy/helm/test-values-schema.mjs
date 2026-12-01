@@ -72,6 +72,7 @@ test("chart metadata and defaults are release-aligned but deliberately undeploya
   assert.equal(defaults.service.type, "ClusterIP");
   assert.equal(defaults.service.port, 8080);
   assert.equal(defaults.ingress.enabled, false);
+  assert.equal(defaults.ingress.reviewedPrivateClass, "");
   assert.equal(defaults.networkPolicy.enabled, false);
   assert.deepEqual(defaults.persistence, {
     enabled: false,
@@ -135,7 +136,10 @@ test("valid digest, private ingress, explicit peers, and long release names rema
     "--set-string", "image.tag=",
     "--set-string", `image.digest=${digest}`,
   ]), 0);
+  const passwordHash = `scrypt$16384$8$1$${"A".repeat(22)}$${"B".repeat(43)}`;
   helm(withStaging([
+    "--set-string", "auth.existingSecret=gauntlet-auth",
+    "--set-json", `config.auth={"mode":"password","publicUrl":"https://gauntlet.staging.internal","password":{"shared":{"hash":"${passwordHash}"}}}`,
     "--set-json",
     "ingress={\"enabled\":true,\"className\":\"alb\",\"annotations\":{\"alb.ingress.kubernetes.io/scheme\":\"internal\",\"alb.ingress.kubernetes.io/target-type\":\"ip\",\"alb.ingress.kubernetes.io/inbound-cidrs\":\"10.0.0.0/8\"},\"hosts\":[{\"host\":\"gauntlet.staging.internal\",\"paths\":[{\"path\":\"/\",\"pathType\":\"Prefix\"}]}],\"tls\":[]}",
   ]), 0);
@@ -290,6 +294,9 @@ test("ingress and NetworkPolicy values reject unsafe shapes even while disabled"
     ["empty TLS hosts", ["--set-json", "ingress.tls=[{\"hosts\":[]}]"]],
     ["TLS extension", ["--set-json", "ingress.tls=[{\"hosts\":[\"gauntlet.staging.internal\"],\"public\":true}]"]],
     ["ingress extension", ["--set-string", "ingress.public=true"]],
+    ["non-string reviewed class", ["--set-json", "ingress.reviewedPrivateClass=true"]],
+    ["uppercase reviewed class", ["--set-string", "ingress.reviewedPrivateClass=Private-Nginx"]],
+    ["reviewed class with spaces", ["--set-string", "ingress.reviewedPrivateClass=private nginx"]],
     ["reserved pod label", ["--set-json", "podLabels={\"app.kubernetes.io/name\":\"replaced\"}"]],
     ["reserved checksum annotation", ["--set-json", "podAnnotations={\"checksum/config\":\"replaced\"}"]],
     ["empty DNS selector", ["--set-json", "networkPolicy.dns.podSelector.matchLabels=null"]],

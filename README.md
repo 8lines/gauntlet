@@ -36,6 +36,8 @@ limited to trusted users; Gauntlet can also require a password and API tokens
 ([authentication](docs/deployment/authentication.md)), which is off by default. Application adapters must remain disabled
 in production and must never be reachable from outside the private network.
 Gauntlet is open source, but that does not make a public deployment safe.
+The [hardening guide](docs/safety/hardening.md) lists the steps and the
+automatic checks, including `./gauntlet check` and `node dist/check-cli.js`.
 
 ## Get started
 

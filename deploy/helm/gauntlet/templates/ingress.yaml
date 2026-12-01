@@ -37,6 +37,16 @@
     {{- end -}}
   {{- end -}}
 {{- end -}}
+{{- if and $ingress.enabled (eq $ingress.className "") -}}
+  {{- fail "Enabled ingress requires a className" -}}
+{{- end -}}
+{{- $reviewedPrivateClass := get $ingress "reviewedPrivateClass" | default "" -}}
+{{- if and (ne $ingress.className "") (ne $ingress.className "tailscale") (ne $ingress.className "alb") (ne $reviewedPrivateClass $ingress.className) -}}
+  {{- fail "Ingress classes other than tailscale and alb require ingress.reviewedPrivateClass set to the same class after reviewing that it is private" -}}
+{{- end -}}
+{{- if and $ingress.enabled (ne $ingress.className "tailscale") (ne (include "gauntlet.authMode" .) "password") -}}
+  {{- fail "Ingress classes other than tailscale require config.auth.mode password: enable password authentication or use the tailscale class" -}}
+{{- end -}}
 {{- if hasKey $ingress.annotations "tailscale.com/funnel" -}}
   {{- fail "Tailscale Funnel is forbidden" -}}
 {{- end -}}

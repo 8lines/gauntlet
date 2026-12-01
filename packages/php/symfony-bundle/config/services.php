@@ -22,6 +22,7 @@ use EightLines\Gauntlet\SymfonyBundle\Controller\V1\OperationDefinitionAction;
 use EightLines\Gauntlet\SymfonyBundle\Controller\V1\QueryDataSourceAction;
 use EightLines\Gauntlet\SymfonyBundle\Controller\V1\ResolveDataSourceAction;
 use EightLines\Gauntlet\SymfonyBundle\Controller\V1\UnsupportedCapabilityAction;
+use EightLines\Gauntlet\SymfonyBundle\EventSubscriber\AdapterControllerBoundarySubscriber;
 use EightLines\Gauntlet\SymfonyBundle\EventSubscriber\AdapterPrefixGuardSubscriber;
 use EightLines\Gauntlet\SymfonyBundle\Http\CapabilityResponseValidator;
 use EightLines\Gauntlet\SymfonyBundle\Http\DataSourceResponseValidator;
@@ -41,6 +42,7 @@ use EightLines\Gauntlet\SymfonyBundle\Registry\SymfonyDataSourceRegistry;
 use EightLines\Gauntlet\SymfonyBundle\Registry\SymfonyFeatureRegistry;
 use EightLines\Gauntlet\SymfonyBundle\Registry\SymfonyOperationRegistry;
 use EightLines\Gauntlet\SymfonyBundle\Run\AdapterRunManager;
+use EightLines\Gauntlet\SymfonyBundle\Support\AdapterConfiguration;
 use EightLines\Gauntlet\SymfonyBundle\Support\AdapterEnabledGate;
 
 return static function (ContainerConfigurator $container): void {
@@ -63,7 +65,8 @@ return static function (ContainerConfigurator $container): void {
     $services->set(SymfonyJsonSchemaFactory::class);
     $services->set(SymfonyInputMapper::class)->autowire();
     $services->set(AdapterRunManager::class)->autowire();
-    $services->set(AdapterEnabledGate::class)->autowire();
+    $services->set(AdapterEnabledGate::class)
+        ->args([service(AdapterConfiguration::class), service('logger')->nullOnInvalid()]);
     $services->set(NativeStreamConnection::class);
     $services->alias(StreamConnection::class, NativeStreamConnection::class);
 
@@ -83,6 +86,10 @@ return static function (ContainerConfigurator $container): void {
 
     $services->set(AdapterPrefixGuardSubscriber::class)
         ->autowire()
+        ->tag('kernel.event_subscriber');
+    $services->set(AdapterControllerBoundarySubscriber::class)
+        ->autowire()
+        ->arg('$gate', service_closure(AdapterEnabledGate::class))
         ->tag('kernel.event_subscriber');
 
     foreach ([

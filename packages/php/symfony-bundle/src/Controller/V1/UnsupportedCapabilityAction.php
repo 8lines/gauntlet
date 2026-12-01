@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace EightLines\Gauntlet\SymfonyBundle\Controller\V1;
 
+use EightLines\Gauntlet\SymfonyBundle\Controller\AdapterController;
 use EightLines\Gauntlet\Core\Problem\Problem;
 use EightLines\Gauntlet\SymfonyBundle\Http\ProblemResponseFactory;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class UnsupportedCapabilityAction
+final readonly class UnsupportedCapabilityAction implements AdapterController
 {
     public function __construct(private ProblemResponseFactory $problems)
     {

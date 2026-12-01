@@ -13,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,12 +24,15 @@ public final class AdapterV1Controller {
   private final RequestEnvelopeValidator requests;
   private final ProblemResponseFactory problems;
   private final CapabilityRunValidator runValidator;
+  private final AdapterEnabledGate gate;
 
   public AdapterV1Controller(
       SpringAdapterCatalog catalog,
       RequestEnvelopeValidator requests,
       ProblemResponseFactory problems,
-      CapabilityRunValidator runValidator) {
+      CapabilityRunValidator runValidator,
+      AdapterEnabledGate gate) {
+    this.gate = gate;
     this.catalog = catalog;
     this.requests = requests;
     this.problems = problems;
@@ -39,12 +41,14 @@ public final class AdapterV1Controller {
 
   @GetMapping("/health")
   public ResponseEntity<byte[]> health() {
+    gate.requireEnabled();
     return json(catalog.health().toProtocolMap(), 200);
   }
 
   @GetMapping("/manifest")
   public ResponseEntity<byte[]> manifest(
       @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+    gate.requireEnabled();
     var manifest = catalog.manifest();
     return revisionResponse(manifest.toProtocolMap(), manifest.manifestRevision(), ifNoneMatch);
   }
@@ -53,6 +57,7 @@ public final class AdapterV1Controller {
   public ResponseEntity<byte[]> operation(
       @PathVariable(name = "operationId") String operationId,
       @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+    gate.requireEnabled();
     var operation = catalog.operation(operationId);
     if (operation.isEmpty()) {
       return problems.response(
@@ -64,12 +69,11 @@ public final class AdapterV1Controller {
 
   @PostMapping("/operations/{operationId}/runs")
   public ResponseEntity<byte[]> createRun(
-      @PathVariable(name = "operationId") String operationId,
-      HttpServletRequest servletRequest,
-      @RequestBody(required = false) byte[] body) {
+      @PathVariable(name = "operationId") String operationId, HttpServletRequest servletRequest) {
+    gate.requireEnabled();
     Optional<Problem> unavailable = catalog.operationProblem(operationId);
     if (unavailable.isPresent()) return problems.response(unavailable.orElseThrow());
-    JsonObject envelope = requests.parse(servletRequest, body);
+    JsonObject envelope = requests.parse(servletRequest);
     var result = catalog.createRun(operationId, requests.createRun(envelope));
     if (!result.isSuccess()) return problems.response(result.problem());
     Run run =
@@ -79,6 +83,7 @@ public final class AdapterV1Controller {
 
   @GetMapping("/runs/{runId}")
   public ResponseEntity<byte[]> run(@PathVariable(name = "runId") String runId) {
+    gate.requireEnabled();
     Optional<Run> run = catalog.run(runId);
     return run.<ResponseEntity<byte[]>>map(
             value ->
@@ -95,15 +100,14 @@ public final class AdapterV1Controller {
 
   @PostMapping("/data-sources/{dataSourceId}/query")
   public ResponseEntity<byte[]> query(
-      @PathVariable(name = "dataSourceId") String dataSourceId,
-      HttpServletRequest servletRequest,
-      @RequestBody(required = false) byte[] body)
+      @PathVariable(name = "dataSourceId") String dataSourceId, HttpServletRequest servletRequest)
       throws Exception {
+    gate.requireEnabled();
     if (catalog.dataSourceDefinition(dataSourceId).isEmpty()) {
       return problems.response(
           ProblemResponseFactory.problem("data-source-not-found", "Data source not found", 404));
     }
-    JsonObject envelope = requests.parse(servletRequest, body);
+    JsonObject envelope = requests.parse(servletRequest);
     return json(
         catalog.queryDataSource(dataSourceId, requests.dataSourceQuery(envelope)).toProtocolMap(),
         200);
@@ -111,15 +115,14 @@ public final class AdapterV1Controller {
 
   @PostMapping("/data-sources/{dataSourceId}/resolve")
   public ResponseEntity<byte[]> resolve(
-      @PathVariable(name = "dataSourceId") String dataSourceId,
-      HttpServletRequest servletRequest,
-      @RequestBody(required = false) byte[] body)
+      @PathVariable(name = "dataSourceId") String dataSourceId, HttpServletRequest servletRequest)
       throws Exception {
+    gate.requireEnabled();
     if (catalog.dataSourceDefinition(dataSourceId).isEmpty()) {
       return problems.response(
           ProblemResponseFactory.problem("data-source-not-found", "Data source not found", 404));
     }
-    JsonObject envelope = requests.parse(servletRequest, body);
+    JsonObject envelope = requests.parse(servletRequest);
     return json(
         catalog
             .resolveDataSource(dataSourceId, requests.dataSourceResolve(envelope))

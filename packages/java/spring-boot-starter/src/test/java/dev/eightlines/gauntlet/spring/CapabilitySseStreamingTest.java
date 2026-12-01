@@ -16,6 +16,7 @@ import dev.eightlines.gauntlet.core.model.RunState;
 import dev.eightlines.gauntlet.spring.capability.RunEventsEndpoint;
 import dev.eightlines.gauntlet.spring.capability.SpringCapabilityRegistry;
 import dev.eightlines.gauntlet.spring.catalog.SpringAdapterException;
+import dev.eightlines.gauntlet.spring.http.AdapterEnabledGate;
 import dev.eightlines.gauntlet.spring.http.CapabilityController;
 import dev.eightlines.gauntlet.spring.http.ProblemResponseFactory;
 import dev.eightlines.gauntlet.spring.http.RequestProblemException;
@@ -155,7 +156,8 @@ class CapabilitySseStreamingTest {
             capabilities,
             new ProblemResponseFactory(),
             (run, expectedRunId, expectedOperationId, origin) -> safe,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            enabledGate());
     var output = new ByteArrayOutputStream();
 
     streamBody(controller.events("run-1", null)).writeTo(output);
@@ -172,7 +174,17 @@ class CapabilitySseStreamingTest {
         capabilities,
         new ProblemResponseFactory(),
         (run, expectedRunId, expectedOperationId, origin) -> run,
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        enabledGate());
+  }
+
+  private static AdapterEnabledGate enabledGate() {
+    return new AdapterEnabledGate(
+        new GauntletProperties(
+            true,
+            new GauntletApplicationProperties(
+                "fixture", "Fixture", new GauntletEnvironmentProperties("fixture-test", "test")),
+            List.of()));
   }
 
   private static RunEvent event(String id, Run run) {
