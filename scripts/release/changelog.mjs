@@ -10,6 +10,9 @@ export const CHANGE_SECTION_TITLES = Object.freeze({
 // Keep a Changelog order (Deprecated is not a change type).
 const SECTION_ORDER = Object.freeze(["added", "changed", "removed", "fixed", "security"]);
 
+// Units created after the lockstep releases ended (v0.1.8); their history starts in their own changelog.
+const STANDALONE_UNITS = new Set(["e2e"]);
+
 export function changelogPath(unitId) {
   const unit = unitById(unitId);
   return unit.id === "gauntlet" ? "CHANGELOG.md" : `${posix.dirname(unit.version.path)}/CHANGELOG.md`;
@@ -75,9 +78,11 @@ export function newUnitChangelog(unitId) {
     "[Semantic Versioning](https://semver.org/spec/v2.0.0.html); before 1.0 a breaking change is a minor",
     "release. Released versions are immutable; a correction is a new version.",
     "",
-    "Releases up to 0.1.8 were published together with the application and are recorded in the",
-    `[root changelog](${posix.relative(posix.dirname(path), "CHANGELOG.md")}).`,
-    "",
+    ...(STANDALONE_UNITS.has(unit.id) ? [] : [
+      "Releases up to 0.1.8 were published together with the application and are recorded in the",
+      `[root changelog](${posix.relative(posix.dirname(path), "CHANGELOG.md")}).`,
+      "",
+    ]),
     UNRELEASED,
     "",
   ].join("\n");

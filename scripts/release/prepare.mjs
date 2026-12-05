@@ -55,8 +55,8 @@ export function assertVersionsAtLatestTags(versions, tags) {
   const problems = [];
   for (const { id } of RELEASE_UNITS) {
     const latest = latestUnitVersion(id, tags);
-    if (latest === null) problems.push(`${id} has no release tag`);
-    else if (latest !== versions.get(id)) problems.push(`${id} is at ${versions.get(id)} but its latest tag is ${latest}`);
+    // An untagged unit has never been released: its first release is its manifest version.
+    if (latest !== null && latest !== versions.get(id)) problems.push(`${id} is at ${versions.get(id)} but its latest tag is ${latest}`);
   }
   if (problems.length > 0) {
     throw new Error(`Release preparation needs every unit at its latest tag; run git fetch --tags origin, and release an already prepared plan first: ${problems.join("; ")}`);
@@ -95,8 +95,9 @@ function renderChangelogs(root, units, date) {
 }
 
 // Every released unit gets a guide, even without upgrade steps, so a unit's guides form an unbroken chain.
+// A first release (no previous version) has nothing to upgrade from and gets none.
 function renderUpgradeGuides(root, units, date) {
-  return Object.freeze(units.map((unit) => {
+  return Object.freeze(units.filter(({ from }) => from !== null).map((unit) => {
     const path = upgradeGuidePath(unit.id, unit.to);
     if (exists(resolve(root, path))) throw new Error(`${path}: upgrade guide already exists`);
     return Object.freeze({ path, source: renderUpgradeGuide({ unit: unit.id, from: unit.from, to: unit.to, date, entries: unit.entries, upgrades: unit.upgrades }) });
@@ -152,7 +153,11 @@ function restore(git, root, { untracked, created, plan }) {
 function verifyPrepared(root, plan, tags) {
   const mismatches = collectUnitVersionMismatches(root);
   if (mismatches.length > 0) throw new Error(`Prepared version slots are inconsistent: ${mismatches.join("; ")}`);
-  if (serializeReleasePlan(buildReleasePlan(readUnitVersions(root), tags)) !== serializeReleasePlan(createReleasePlan(plan.units))) {
+  // An untagged unit that this preparation did not release is not pending: it has no change file.
+  const planned = new Set(plan.units.map(({ id }) => id));
+  const pending = buildReleasePlan(readUnitVersions(root), tags).units
+    .filter(({ id, from }) => from !== null || planned.has(id));
+  if (serializeReleasePlan(createReleasePlan(pending)) !== serializeReleasePlan(createReleasePlan(plan.units))) {
     throw new Error("Prepared manifests do not match the release plan");
   }
   if (readChangeFiles(root).length > 0) throw new Error("Change files remain after preparation");
@@ -172,7 +177,8 @@ export async function prepareRelease({
   const versions = readUnitVersions(root);
   const tags = readTags(root);
   assertVersionsAtLatestTags(versions, tags);
-  const release = computeRelease({ versions, changes: readChangeFiles(root) });
+  const untagged = new Set(RELEASE_UNITS.filter(({ id }) => latestUnitVersion(id, tags) === null).map(({ id }) => id));
+  const release = computeRelease({ versions, changes: readChangeFiles(root), untagged });
   const plan = createReleasePlan(release.units.map(({ id, from, to }) => ({ id, from, to })), { changes: release.consumed });
   const recorded = readCompatibilityDocument(root);
   const incompatible = compatibilityProblems(plan, recorded);

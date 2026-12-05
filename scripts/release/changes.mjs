@@ -166,7 +166,8 @@ export function nextVersion(version, bump) {
   throw new Error(`Unknown bump ${bump}`);
 }
 
-export function computeRelease({ versions, changes }) {
+// A unit in `untagged` has no release tag yet: it releases at its manifest version with no bump and no previous version.
+export function computeRelease({ versions, changes, untagged = new Set() }) {
   if (changes.length === 0) throw new Error("Release preparation found no change files in .changes");
   const bumps = new Map();
   const own = new Map();
@@ -190,14 +191,14 @@ export function computeRelease({ versions, changes }) {
   const targets = new Map([...bumps].map(([id, bump]) => {
     const from = versions.get(id);
     if (typeof from !== "string") throw new Error(`Release unit ${id} has no version`);
-    return [id, nextVersion(from, bump)];
+    return [id, untagged.has(id) ? from : nextVersion(from, bump)];
   }));
   const units = dependencyOrder([...bumps.keys()]).map((id) => {
     const updates = dependencyOrder(unitById(id).dependsOn.filter((dependency) => targets.has(dependency)))
       .map((dependency) => Object.freeze({ type: "changed", text: `Updated \`${dependency}\` to ${targets.get(dependency)}.` }));
     return Object.freeze({
       id,
-      from: versions.get(id),
+      from: untagged.has(id) ? null : versions.get(id),
       to: targets.get(id),
       bump: bumps.get(id),
       cascaded: !own.has(id),

@@ -175,7 +175,6 @@ test("refuses unsafe starting points and leaves the tree untouched", async (t) =
   assert.equal(existsSync(join(noneOnly, ".changes/refactor.md")), true);
 
   const stale = repository(t, { "sidebar.md": change({ gauntlet: "patch" }) });
-  await assert.rejects(prepare(stale, () => baselineTags("0.1.8", ["protocol"])), /run git fetch --tags origin.*protocol has no release tag/u);
   const behind = new Map([...baselineTags("0.1.8", ["gauntlet"]), ["v0.1.7", TAGGED]]);
   await assert.rejects(prepare(stale, () => behind), /gauntlet is at 0\.1\.8 but its latest tag is 0\.1\.7/u);
   assert.equal(status(stale), "");
@@ -312,4 +311,23 @@ test("the CLI takes no arguments and prints one JSON summary", async (t) => {
     error: { code: "PREPARE_FAILED", message: "Tracked files have local modifications; commit or stash them before preparing a release" },
     ok: false,
   });
+});
+
+test("an untagged unit with a change file releases at its manifest version and leaves other units alone", async (t) => {
+  const root = repository(t, { "e2e.md": change({ e2e: "minor" }, "added", "Added the e2e package.") });
+  const { repinComposer, rebind } = recorder();
+  const summary = await prepareRelease({ root, now: NOW, readTags: () => baselineTags("0.1.8", ["e2e"]), repinComposer, rebind });
+  assert.deepEqual(summary.units, [{ id: "e2e", from: null, to: "0.1.8", bump: "minor", cascaded: false }]);
+  assert.equal(readUnitVersion(root, "e2e"), "0.1.8");
+  assert.equal(readUnitVersion(root, "widget"), "0.1.8");
+  assert.match(readFileSync(join(root, changelogPath("e2e")), "utf8"), /## \[0\.1\.8\] - 2026-10-04\n\n### Added\n\n- Added the e2e package\./u);
+  const plan = parseReleasePlan(readFileSync(join(root, ".release/plan.json"), "utf8"));
+  assert.deepEqual(plan.units, [{ id: "e2e", from: null, to: "0.1.8" }]);
+});
+
+test("an untagged unit without change files is not released and does not fail prepare", async (t) => {
+  const root = repository(t, { "sidebar.md": change({ gauntlet: "patch" }) });
+  const { repinComposer, rebind } = recorder();
+  const summary = await prepareRelease({ root, now: NOW, readTags: () => baselineTags("0.1.8", ["e2e"]), repinComposer, rebind });
+  assert.deepEqual(summary.units.map(({ id }) => id), ["gauntlet", "skills"]);
 });

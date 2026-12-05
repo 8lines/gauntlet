@@ -5,7 +5,4 @@ All notable changes to `@8lines/gauntlet-e2e` are recorded here in the
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); before 1.0 a breaking change is a minor
 release. Released versions are immutable; a correction is a new version.
 
-Releases up to 0.1.8 were published together with the application and are recorded in the
-[root changelog](../../CHANGELOG.md).
-
 ## Unreleased
