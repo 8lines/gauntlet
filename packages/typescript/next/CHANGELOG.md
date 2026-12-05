@@ -9,3 +9,17 @@ Releases up to 0.1.8 were published together with the application and are record
 [root changelog](../../../CHANGELOG.md).
 
 ## Unreleased
+
+## [0.1.9] - 2026-12-05
+
+### Changed
+
+- Updated `typescript-node` to 0.2.0.
+
+### Security
+
+- Adapters refuse more production environment names, such as `prd`, `prod1` and `live01`, and an enabled TypeScript adapter stays disabled when its hosting platform marks the runtime as production.
+
+### Upgrade
+
+- This version has required upgrade steps; follow the [upgrade guide](https://github.com/8lines/gauntlet/blob/next-adapter-v0.1.9/docs/upgrades/next-adapter/0.1.9.md).

@@ -22,6 +22,23 @@ changelog: [`protocol`](packages/protocol/CHANGELOG.md),
 
 ## Unreleased
 
+## [0.3.0] - 2026-12-05
+
+### Changed
+
+- Every protocol profile, capability, conformance format and idempotency key now uses the `gauntlet-` prefix instead of the legacy `tc-` prefix, with no aliases for the old names, `TcSchemaCore` is now `GauntletSchemaCore` in PHP and Java, and `assertTcSchemaCore` is now `assertGauntletSchemaCore` in `@8lines/gauntlet-protocol`.
+- Updated `protocol` to 0.2.0.
+- Updated `dashboard-client` to 0.2.0.
+
+### Security
+
+- The Compose wrapper refuses to start Gauntlet on a wildcard or public bind address and gains a `./gauntlet check` preflight, and the Helm chart requires password authentication and an explicit privacy review for ingress classes it cannot verify.
+- The server throttles parallel login attempts, refuses cross-site API and MCP requests even with authentication off, can restrict accepted host names, sends security headers and a stricter content security policy, bounds slow requests, and adds a preflight check command.
+
+### Upgrade
+
+- This version has required upgrade steps; follow the [upgrade guide](https://github.com/8lines/gauntlet/blob/v0.3.0/docs/upgrades/gauntlet/0.3.0.md).
+
 ## [0.2.5] - 2026-11-03
 
 ### Added

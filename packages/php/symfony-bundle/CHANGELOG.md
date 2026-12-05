@@ -10,6 +10,21 @@ Releases up to 0.1.8 were published together with the application and are record
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-05
+
+### Changed
+
+- Every protocol profile, capability, conformance format and idempotency key now uses the `gauntlet-` prefix instead of the legacy `tc-` prefix, with no aliases for the old names, `TcSchemaCore` is now `GauntletSchemaCore` in PHP and Java, and `assertTcSchemaCore` is now `assertGauntletSchemaCore` in `@8lines/gauntlet-protocol`.
+- Updated `php-core` to 0.2.0.
+
+### Security
+
+- The PHP SDKs refuse more production environment names, keep an enabled Symfony adapter disabled when the process environment carries a runtime production signal, apply the disabled gate under any route prefix and no longer leak exception details from adapter routes.
+
+### Upgrade
+
+- This version has required upgrade steps; follow the [upgrade guide](https://github.com/8lines/gauntlet/blob/symfony-bundle-v0.2.0/docs/upgrades/symfony-bundle/0.2.0.md).
+
 ## [0.1.9] - 2026-11-03
 
 ### Added

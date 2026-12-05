@@ -6,3 +6,13 @@ All notable changes to `@8lines/gauntlet-e2e` are recorded here in the
 release. Released versions are immutable; a correction is a new version.
 
 ## Unreleased
+
+## [0.1.0] - 2026-12-05
+
+### Added
+
+- Gauntlet operations from an explicit allowlist can be used in e2e tests as agent tools and from test code.
+
+### Changed
+
+- Updated `protocol` to 0.2.0.
