@@ -129,3 +129,4 @@ checked the final bytes.
 - 2026-12-05: The extension authoring skill gained a live verification reference for MCP and e2e. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: The documentation gained the e2e integration guide and the Claude Code skills path. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: The live verification reference keeps the go-ahead rule next to its subject. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-05: Bind the lockfile after overriding cross-spawn to 7.1.2 for its new advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.

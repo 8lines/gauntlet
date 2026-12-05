@@ -19,11 +19,11 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "sha256": "fc13f451178cce1c69cd88cc27e99ae535acf1086314a546a3657715d43a3798"
+      "sha256": "61442a37d76f65acdc5ef9575b085d9a26edee9de7969e1036aea15641729dfd"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "sha256": "0977b9bbf0cc33a5de7950271d39049e6343957aa92479a16c6c1bd169da7612"
+      "sha256": "67aa0dc9929334d434f6c25b45f04a438e162d1a170ced71c67c5b3ef2a69ae1"
     }
   ],
   "sourceTrees": [
