@@ -4,6 +4,7 @@ import { createControlPlaneClient } from "./client.js";
 import { ControlPlaneHttpError, GauntletConfigError, GauntletRunError } from "./errors.js";
 import { createLaunchUrl } from "./launch.js";
 import { executeRun, runErrors } from "./run.js";
+import { buildTools } from "./tools.js";
 
 export interface OperationOptions {
   readonly allowDestructive?: boolean;
@@ -96,9 +97,8 @@ export async function connectGauntlet(options: ConnectGauntletOptions): Promise<
     operations.set(id, { id, toolName, definition, options: opts });
   });
 
-  // Later tasks replace these stubs.
   return {
-    tools: {},
+    tools: buildTools(client, options.target, [...operations.values()]),
     async run(operationId, input = {}) {
       const operation = operations.get(operationId);
       if (!operation) {

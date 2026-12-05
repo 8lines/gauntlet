@@ -84,7 +84,7 @@ test("destructive operation requires allowDestructive", async () => {
   await withFake({ "GET /api/v1/targets": targets(), ...op("a.b", { impact: "destructive" }) }, async (url) => {
     await expectConfigError(base(url), "destructive-not-allowed");
     const gauntlet = await connectGauntlet(base(url, { "a.b": { allowDestructive: true } }));
-    assert.deepEqual(gauntlet.tools, {});
+    assert.deepEqual(Object.keys(gauntlet.tools), ["gauntlet_a_b"]);
   });
 });
 
