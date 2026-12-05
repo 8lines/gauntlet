@@ -20,6 +20,8 @@ export const RELEASE_TEXT_PATHS = [
   "docs/releases/installing-packages.md",
   "docs/integrations/index.md",
   "docs/integrations/widget.md",
+  "docs/integrations/e2e.md",
+  "packages/e2e/README.md",
   "conformance/runner/README.md",
   "packages/java/README.md",
   "packages/java/core/README.md",
@@ -51,6 +53,8 @@ export const RELEASE_TEXT_UNITS = [
     ["java-core", 1], ["spring-boot-starter", 1],
   ]],
   ["docs/integrations/widget.md", [["widget", 1]]],
+  ["docs/integrations/e2e.md", [["e2e", 1]]],
+  ["packages/e2e/README.md", [["e2e", 1]]],
   ["conformance/runner/README.md", [["conformance-runner", 3]]],
   ["packages/java/README.md", [["java-core", 1], ["spring-boot-starter", 2]]],
   ["packages/java/core/README.md", [["java-core", 2]]],
@@ -198,6 +202,8 @@ export function releaseTextFixtures(version) {
         + `| Spring Boot on Java 21 | Core and \`dev.8lines.gauntlet:spring-boot-starter:${version}\` | Spring |\n`,
     ],
     ["docs/integrations/widget.md", `npm install @8lines/gauntlet-widget@${version}\n`],
+    ["docs/integrations/e2e.md", `pnpm add -D @8lines/gauntlet-e2e@${version} e2e ai\n`],
+    ["packages/e2e/README.md", `pnpm add -D @8lines/gauntlet-e2e@${version} e2e ai\n`],
     [
       "conformance/runner/README.md",
       ["", "-fixture", "-extended"]

@@ -59,8 +59,8 @@ Operations with secret or file inputs of any kind are rejected at load time
 
 ## Agent tools or helpers
 
-Tool names are `gauntlet_` plus the operation ID with characters outside
-`[a-z0-9_]` replaced by `_`.
+Tool names are `gauntlet_` plus the lowercased operation ID with characters
+outside `[a-z0-9_]` replaced by `_`.
 
 **Tools** work only with model-based agents: ChatGPT (`e2e login openai`, Plus
 or Pro), GitHub Copilot (`e2e login github-copilot`), OpenCode Console,
@@ -119,11 +119,11 @@ non-production target only.
 | Code | Cause and fix |
 | --- | --- |
 | `invalid-options` | An option is missing or malformed, for example an empty `baseUrl` or no operations. |
-| `unauthorized` | The token was rejected. Create a new API token and check the control plane URL. |
-| `target-not-found` | The `target` ID does not exist or the token cannot see it. |
+| `unauthorized` | The control plane answered HTTP 401 (a 403 surfaces as `control-plane-error`). Create a new API token and check the control plane URL. |
+| `target-not-found` | The `target` ID does not exist on the control plane. |
 | `operation-not-found` | A listed operation is not in the target's catalog. Check the ID and that the target is connected. |
 | `destructive-not-allowed` | The operation is destructive. Add `allowDestructive: true` only after confirming the target is disposable. |
-| `launch-unsupported` | `launch: true` was set but the operation or target does not support session launch (`gauntlet-session-launch@1`). |
+| `launch-unsupported` | `launch: true` was set but the target does not declare the `gauntlet-session-launch@1` profile. |
 | `unsupported-input` | The operation takes secret or file inputs, which cannot be exposed. |
 | `tool-name-collision` | Two operation IDs map to the same tool name. Remove one from the allowlist. |
 | `control-plane-error` | The control plane failed or was unreachable. `status` holds the HTTP status when there is one. |

@@ -22,6 +22,9 @@ export function runErrors(operation: LoadedOperation) {
   const fromTransport = (e: unknown, runId?: string) => {
     if (e instanceof ControlPlaneHttpError) {
       const detail = { status: e.status, ...(runId ? { runId } : {}), ...(e.problem ? { problem: e.problem } : {}) };
+      if (e.status === 409 && e.problem?.title === "Stale operation revision") {
+        return fail(`Operation "${operation.id}" changed since the tests started; restart the e2e run.`, detail);
+      }
       return fail(`Operation "${operation.id}" request failed: ${e.problem?.title ?? `HTTP ${e.status}`}.`, detail);
     }
     return fail(`Operation "${operation.id}" could not reach the control plane${runId ? ` (run ${runId})` : ""}.`, runId ? { runId } : {});

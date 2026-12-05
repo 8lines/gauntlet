@@ -88,6 +88,19 @@ test("returns ok:false with runId on failure instead of throwing", async () => {
   }
 });
 
+test("a read-impact launch tool is marked as mutating so a spent sign-in URL is not replayed", async () => {
+  const fake = await startFakeControlPlane({
+    "GET /api/v1/targets": () => ({ body: { targets: [{ id: "shop", manifest: { profiles: ["gauntlet-session-launch@1"] } }] } }),
+    "GET /api/v1/targets/shop/operations/auth.peek": () => ({ body: def("auth.peek", "read") }),
+  });
+  try {
+    const g = await connectGauntlet({ baseUrl: fake.url, token: TOKEN, target: "shop", operations: { "auth.peek": { launch: true } } });
+    assert.equal((g.tools["gauntlet_auth_peek"] as unknown as { annotations: { mutates: boolean } }).annotations.mutates, true);
+  } finally {
+    await fake.close();
+  }
+});
+
 test("launch tool returns signInUrl and instruction; token never appears", async () => {
   const { fake, tools } = await setup({
     "POST /api/v1/targets/shop/operations/auth.login/runs": () => run("r2", "auth.login", { artifacts: [{ id: "a1", kind: "browser-launch" }] }),

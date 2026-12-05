@@ -589,6 +589,14 @@ export const RELEASE_TEXT_FILES = deeplyFreeze([
     slots: [{ unit: "widget", prefix: "npm install @8lines/gauntlet-widget@", suffix: "\n" }],
   },
   {
+    path: "docs/integrations/e2e.md",
+    slots: [{ unit: "e2e", prefix: "pnpm add -D @8lines/gauntlet-e2e@", suffix: " e2e ai" }],
+  },
+  {
+    path: "packages/e2e/README.md",
+    slots: [{ unit: "e2e", prefix: "pnpm add -D @8lines/gauntlet-e2e@", suffix: " e2e ai" }],
+  },
+  {
     path: "conformance/runner/README.md",
     slots: [{ unit: "conformance-runner", prefix: "pnpm dlx --package @8lines/gauntlet-conformance-runner@", suffix: " gauntlet-conformance", count: 3 }],
   },

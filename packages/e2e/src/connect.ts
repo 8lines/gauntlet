@@ -42,7 +42,10 @@ export function toolNameFor(operationId: string): string {
 export async function connectGauntlet(options: ConnectGauntletOptions): Promise<Gauntlet> {
   const ids = Object.keys(options.operations);
   if (ids.length === 0) throw new GauntletConfigError("invalid-options", "operations must list at least one operation ID");
-  if (options.token === "") throw new GauntletConfigError("invalid-options", "token must not be empty");
+  for (const key of ["token", "baseUrl", "target"] as const) {
+    const value: unknown = options[key];
+    if (typeof value !== "string" || value.trim() === "") throw new GauntletConfigError("invalid-options", `${key} must be a non-empty string`);
+  }
   if (!/^https?:\/\//.test(options.baseUrl) || !URL.canParse(options.baseUrl)) {
     throw new GauntletConfigError("invalid-options", "baseUrl must be an absolute http(s) URL");
   }

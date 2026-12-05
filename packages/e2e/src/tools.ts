@@ -24,6 +24,7 @@ export function buildTools(client: ControlPlaneClient, targetId: string, operati
           try {
             const run = await executeRun(client, targetId, operation, input);
             if (operation.options.launch !== true) return { ok: true, output: run.output };
+            // Deliberate exception (spec): the single-use sign-in URL is returned to the agent so it can open it.
             const signInUrl = await createLaunchUrl(client, targetId, operation, run);
             return { ok: true, output: run.output, signInUrl, instruction: "Open signInUrl now in the app to sign in. It works once." };
           } catch (e) {
@@ -32,7 +33,7 @@ export function buildTools(client: ControlPlaneClient, targetId: string, operati
           }
         },
       }),
-      { mutates: impact !== "read" },
+      { mutates: impact !== "read" || operation.options.launch === true },
     );
   }
   return tools;

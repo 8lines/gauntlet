@@ -1,3 +1,4 @@
+import { beforeEach, test } from 'e2e';
 import { gauntlet } from './gauntlet.ts';
 
 beforeEach(async () => {

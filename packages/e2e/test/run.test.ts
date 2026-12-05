@@ -151,6 +151,18 @@ test("HTTP 409 on create maps to GauntletRunError", async () => {
   );
 });
 
+test("a stale operation revision tells the caller to restart the run", async () => {
+  await withFake(
+    { [CREATE]: () => ({ status: 409, contentType: "application/problem+json", body: { title: "Stale operation revision" } }) },
+    async (client) => {
+      const e = await caught(executeRun(client, "shop", loaded(), {}));
+      assert.equal(e.message, 'Operation "a.b" changed since the tests started; restart the e2e run.');
+      assert.equal(e.status, 409);
+      assert.equal(e.problem?.title, "Stale operation revision");
+    },
+  );
+});
+
 test("a network rejection maps to GauntletRunError without the token", async () => {
   const client = createControlPlaneClient({
     baseUrl: "http://127.0.0.1:1",

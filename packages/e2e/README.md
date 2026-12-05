@@ -9,7 +9,7 @@ Full guide: [docs/integrations/e2e.md](../../docs/integrations/e2e.md).
 ## Install
 
 ```sh
-pnpm add -D @8lines/gauntlet-e2e e2e ai
+pnpm add -D @8lines/gauntlet-e2e@0.1.0 e2e ai
 ```
 
 Requires Node.js `>=24.8 <27`. `e2e` (`^0.26.1`) and `ai` (`^7.0.0`) are peer
@@ -46,7 +46,7 @@ or an operation is missing, or the allowlist is unsafe.
   tool). The target must declare the `gauntlet-session-launch@1` profile.
 - `timeoutMs` overrides the default 60 second run timeout per operation. A timed
   out run is not cancelled.
-- Operations with required secret or file inputs cannot be exposed (v1 limit).
+- Operations with secret or file inputs of any kind cannot be exposed (v1 limit).
 
 ## Use as agent tools
 
@@ -66,8 +66,8 @@ test('customer sees overdue banner', async ({ agent }) => {
 });
 ```
 
-Tool names are `gauntlet_` plus the operation ID with characters outside
-`[a-z0-9_]` replaced by `_` (`customers.create-with-overdue-invoice` becomes
+Tool names are `gauntlet_` plus the lowercased operation ID with characters
+outside `[a-z0-9_]` replaced by `_` (`customers.create-with-overdue-invoice` becomes
 `gauntlet_customers_create_with_overdue_invoice`).
 
 **`tools` only work with model-based agents** (ChatGPT, GitHub Copilot, OpenCode

@@ -57,6 +57,8 @@ const base = (url: string, operations: ConnectGauntletOptions["operations"] = { 
 test("rejects invalid options", async () => {
   await expectConfigError(base("http://127.0.0.1:1", {}), "invalid-options");
   await expectConfigError({ ...base("http://127.0.0.1:1"), token: "" }, "invalid-options");
+  await expectConfigError({ ...base("http://127.0.0.1:1"), token: undefined as never }, "invalid-options");
+  await expectConfigError({ ...base("http://127.0.0.1:1"), target: " " }, "invalid-options");
   await expectConfigError(base("ftp://example.com"), "invalid-options");
   await expectConfigError(base("not a url"), "invalid-options");
 });
