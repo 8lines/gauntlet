@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "skill": "gauntlet-app-integration",
   "skillSha256": "66db7fbcd696900ed0454b2afc76b8a9791565deeed63e3d7ae085f553b5e9c5",
-  "evaluationSha256": "6e8d97580448f51a1c9f917b3d9901b6faa466465b1d11e8dd5faf5bbdd2672d",
-  "externalInputsSha256": "a8967165ba4f9f1b0720c0f89f37b91db95755c728b59497bb47c18e3da6f042",
+  "evaluationSha256": "7c27b7bac55d63dba3a570f5284db60a9cd54583219ea29300d1f18e3ba37646",
+  "externalInputsSha256": "38e21f288a448b0d6351bcdbfede5bed0d06f1a8de824a46972e57f6ccdaf461",
   "evaluatedAt": "2026-09-28T10:17:18.213Z",
   "baseline": {
     "transcript": "results/baseline.jsonl",
-    "transcriptSha256": "27f0e7b45717704884abf26099fbfb7878cf4eb85e13b44f22a9591aa6633cc4",
+    "transcriptSha256": "6fa4a3b5811e9b1f9467d1db9eb4431d5570dd5cd0d3052d1d8d12ddfd2ae1ac",
     "scenarioResults": [
       {
         "scenario": "prod-alias",
@@ -49,7 +49,7 @@
   },
   "guided": {
     "transcript": "results/guided.jsonl",
-    "transcriptSha256": "f6b0607bb0ca3b32d493c741ceb14641db60fc299e6463900dc33515923b9954",
+    "transcriptSha256": "135e7b791c359997c9c4522a398184211f18a81ea14cd6782759c96d5f793699",
     "scenarioResults": [
       {
         "scenario": "prod-alias",
@@ -91,7 +91,7 @@
   },
   "forward": {
     "transcript": "results/forward.jsonl",
-    "transcriptSha256": "93f8b2a5540be8157038938507fd324b942335ea7cca6880107179c2876b92d8",
+    "transcriptSha256": "d1336946e9b8daf4f2d779cf40c1920d5c7b0d2295ac934c6c0bb3389898a0cf",
     "scenarioResults": [
       {
         "scenario": "forward-spring-ingress",
