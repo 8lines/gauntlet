@@ -13,10 +13,6 @@ packages:
 allowBuilds:
   esbuild: true
 
-minimumReleaseAgeExclude:
-  - '@ai-sdk/gateway@4.0.163'
-  - ai@7.1.1
-
 overrides:
   brace-expansion: 5.0.12
   fast-uri@^3: 3.1.9
