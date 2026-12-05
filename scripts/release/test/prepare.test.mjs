@@ -175,6 +175,7 @@ test("refuses unsafe starting points and leaves the tree untouched", async (t) =
   assert.equal(existsSync(join(noneOnly, ".changes/refactor.md")), true);
 
   const stale = repository(t, { "sidebar.md": change({ gauntlet: "patch" }) });
+  await assert.rejects(prepare(stale, () => baselineTags("0.1.8", ["protocol"])), /run git fetch --tags origin.*protocol has no release tag/u);
   const behind = new Map([...baselineTags("0.1.8", ["gauntlet"]), ["v0.1.7", TAGGED]]);
   await assert.rejects(prepare(stale, () => behind), /gauntlet is at 0\.1\.8 but its latest tag is 0\.1\.7/u);
   assert.equal(status(stale), "");

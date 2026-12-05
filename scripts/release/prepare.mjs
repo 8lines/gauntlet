@@ -53,10 +53,13 @@ function assertPreparable(git) {
 
 export function assertVersionsAtLatestTags(versions, tags) {
   const problems = [];
-  for (const { id } of RELEASE_UNITS) {
+  for (const unit of RELEASE_UNITS) {
+    const { id } = unit;
     const latest = latestUnitVersion(id, tags);
-    // An untagged unit has never been released: its first release is its manifest version.
-    if (latest !== null && latest !== versions.get(id)) problems.push(`${id} is at ${versions.get(id)} but its latest tag is ${latest}`);
+    // Only a standalone unit may be untagged: its first release is its manifest version.
+    if (latest === null && unit.standalone === true) continue;
+    if (latest === null) problems.push(`${id} has no release tag`);
+    else if (latest !== versions.get(id)) problems.push(`${id} is at ${versions.get(id)} but its latest tag is ${latest}`);
   }
   if (problems.length > 0) {
     throw new Error(`Release preparation needs every unit at its latest tag; run git fetch --tags origin, and release an already prepared plan first: ${problems.join("; ")}`);
@@ -177,7 +180,7 @@ export async function prepareRelease({
   const versions = readUnitVersions(root);
   const tags = readTags(root);
   assertVersionsAtLatestTags(versions, tags);
-  const untagged = new Set(RELEASE_UNITS.filter(({ id }) => latestUnitVersion(id, tags) === null).map(({ id }) => id));
+  const untagged = new Set(RELEASE_UNITS.filter(({ id, standalone }) => standalone === true && latestUnitVersion(id, tags) === null).map(({ id }) => id));
   const release = computeRelease({ versions, changes: readChangeFiles(root), untagged });
   const plan = createReleasePlan(release.units.map(({ id, from, to }) => ({ id, from, to })), { changes: release.consumed });
   const recorded = readCompatibilityDocument(root);
