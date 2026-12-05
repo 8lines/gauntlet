@@ -32,7 +32,7 @@ export async function executeRun(
       const detail = { status: e.status, ...(runId ? { runId } : {}), ...(e.problem ? { problem: e.problem } : {}) };
       return fail(`Operation "${operation.id}" request failed: ${e.problem?.title ?? `HTTP ${e.status}`}.`, detail);
     }
-    return new GauntletRunError(`Operation "${operation.id}" could not reach the control plane.`, { operationId: operation.id, ...(runId ? { runId } : {}) });
+    return fail(`Operation "${operation.id}" could not reach the control plane${runId ? ` (run ${runId})` : ""}.`, runId ? { runId } : {});
   };
 
   const body: CreateRunRequest = {

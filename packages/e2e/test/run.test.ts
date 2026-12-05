@@ -182,3 +182,24 @@ test("gauntlet.run returns output and rejects operations outside the allowlist w
     await fake.close();
   }
 });
+
+test("a network rejection while polling keeps the run ID and the retry guard", async () => {
+  const fake = await startFakeControlPlane({ [CREATE]: () => ({ body: run("running") }) });
+  try {
+    let calls = 0;
+    const inner = createControlPlaneClient({ baseUrl: fake.url, token: TOKEN });
+    const client = {
+      ...inner,
+      getRun: () => {
+        calls++;
+        return Promise.reject(new TypeError(`fetch failed ${TOKEN}`));
+      },
+    };
+    const e = await caught(executeRun(client, "shop", loaded({ impact: "write" }), {}, { pollMs: 5 }));
+    assert.equal(calls, 1);
+    assert.equal(e.runId, "r1");
+    assert.match(e.message, /Do not call again; check run r1\./);
+  } finally {
+    await fake.close();
+  }
+});
