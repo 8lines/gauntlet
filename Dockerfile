@@ -130,10 +130,13 @@ RUN chmod -R go-w /out /app/apps/dashboard/dist /app/apps/dashboard/dist-widget
 
 FROM ${NODE_IMAGE} AS runtime
 RUN apk add --no-cache --upgrade \
+      busybox=1.37.0-r32 \
+      busybox-binsh=1.37.0-r32 \
       libcrypto3=3.5.10-r0 \
       libssl3=3.5.10-r0 \
       musl=1.2.6-r3 \
       musl-utils=1.2.6-r3 \
+      ssl_client=1.37.0-r32 \
       zlib=1.4-r0 \
     && rm -rf /usr/local/lib/node_modules /opt/yarn-v1.22.22 \
     && rm -f \
