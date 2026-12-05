@@ -1,0 +1,23 @@
+{
+  "name": "@8lines/gauntlet-e2e",
+  "description": "Gauntlet operations as agent tools for e2e tests.",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24.8 <27" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/8lines/gauntlet.git",
+    "directory": "packages/e2e"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": { "build": "tsc -p tsconfig.json", "prepack": "pnpm --filter @8lines/gauntlet-e2e... build", "typecheck": "tsc -p tsconfig.json --noEmit", "test": "tsx --test test/**/*.test.ts" },
+  "dependencies": { "@8lines/gauntlet-protocol": "workspace:*" },
+  "devDependencies": { "ai": "7.1.1", "e2e": "0.26.1" },
+  "peerDependencies": { "ai": "^7.0.0", "e2e": "^0.26.1" }
+}
