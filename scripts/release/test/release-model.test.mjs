@@ -243,6 +243,7 @@ test("freezes the sixteen fixed release artifact identities and destinations", (
     "deploy/compose",
     "deploy/helm/gauntlet",
     "packages/dashboard-client",
+    "packages/e2e",
     "packages/java/core",
     "packages/java/spring-boot-starter",
     "packages/php/core",

@@ -132,6 +132,7 @@ test("a protocol minor release cascades a patch to every dependent with update e
     ["typescript-node", "0.1.9", "patch", true],
     ["next-adapter", "0.1.9", "patch", true],
     ["conformance-runner", "0.1.9", "patch", true],
+    ["e2e", "0.1.9", "patch", true],
     ["skills", "0.1.9", "patch", true],
   ]);
   const texts = Object.fromEntries(release.units.map(({ id, entries }) => [id, entries.map(({ text }) => text)]));

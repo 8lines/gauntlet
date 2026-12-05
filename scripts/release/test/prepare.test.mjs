@@ -111,7 +111,7 @@ test("a protocol minor release cascades through every dependent in one prepared 
   const summary = await prepareRelease({ root, now: NOW, readTags: () => baselineTags(), repinComposer, rebind });
   assert.deepEqual(summary.units.map(({ id, to }) => [id, to]), [
     ["protocol", "0.2.0"], ["dashboard-client", "0.1.9"], ["gauntlet", "0.1.9"], ["typescript-core", "0.1.9"],
-    ["typescript-node", "0.1.9"], ["next-adapter", "0.1.9"], ["conformance-runner", "0.1.9"], ["skills", "0.1.9"],
+    ["typescript-node", "0.1.9"], ["next-adapter", "0.1.9"], ["conformance-runner", "0.1.9"], ["e2e", "0.1.9"], ["skills", "0.1.9"],
   ]);
   assert.match(readFileSync(join(root, "CHANGELOG.md"), "utf8"),
     /### Changed\n\n- Updated `protocol` to 0\.2\.0\.\n- Updated `dashboard-client` to 0\.1\.9\.\n/u);

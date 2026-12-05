@@ -68,6 +68,7 @@ export const EXPECTED_UPDATE_PATHS = [
   "packages/typescript/next/package.json",
   "conformance/runner/package.json",
   "packages/widget/package.json",
+  "packages/e2e/package.json",
   "apps/dashboard/package.json",
   "apps/server/package.json",
   "packages/php/core/composer.json",

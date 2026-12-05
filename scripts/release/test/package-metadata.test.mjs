@@ -52,8 +52,11 @@ const NPM_DESCRIPTIONS = new Map([
   ],
   [
     "@8lines/gauntlet-widget",
-    "@8lines/gauntlet-e2e",
     "Typed, SSR-safe commands and page-subject types for embedding the Gauntlet widget in a web application.",
+  ],
+  [
+    "@8lines/gauntlet-e2e",
+    "Gauntlet operations as agent tools for e2e tests.",
   ],
 ]);
 
@@ -206,9 +209,9 @@ test("the root NOTICE names the project and its copyright holder", () => {
   assert.deepEqual(notice, NOTICE);
 });
 
-test("seven npm artifacts expose exact Apache-2.0 public release metadata", () => {
-  assert.equal(RELEASE_ARTIFACTS.npm.length, 7);
-  assert.equal(NPM_DESCRIPTIONS.size, 7);
+test("eight npm artifacts expose exact Apache-2.0 public release metadata", () => {
+  assert.equal(RELEASE_ARTIFACTS.npm.length, 8);
+  assert.equal(NPM_DESCRIPTIONS.size, 8);
 
   for (const { name, directory, registry } of RELEASE_ARTIFACTS.npm) {
     const manifest = readJson(`${directory}/package.json`);
@@ -222,7 +225,7 @@ test("seven npm artifacts expose exact Apache-2.0 public release metadata", () =
       "NPM manifest contains forbidden authentication or access metadata",
     );
     assert.equal(manifest.license, "Apache-2.0");
-    assert.deepEqual(manifest.engines, { node: ">=24 <27" });
+    assert.deepEqual(manifest.engines, { node: name === "@8lines/gauntlet-e2e" ? ">=24.8 <27" : ">=24 <27" });
     assert.equal(registry, NPM_REGISTRY);
     assert.deepEqual(manifest.repository, {
       type: "git",
@@ -344,7 +347,7 @@ test("the credential scanner rejects every owned metadata mutation without expos
 });
 
 test("the bounded release metadata set contains no credential material or interpolation", () => {
-  assert.equal(OWNED_METADATA_PATHS.length, 23);
+  assert.equal(OWNED_METADATA_PATHS.length, 25);
 
   for (const relativePath of OWNED_METADATA_PATHS) {
     const source = readFileSync(absolutePath(relativePath), "utf8");

@@ -328,7 +328,7 @@ process.on("exit", () => clearInterval(interval));
   });
 }
 
-test("stages the seven catalogued npm artifacts without mutating their built sources", async () => {
+test("stages the eight catalogued npm artifacts without mutating their built sources", async () => {
   const temporaryRoot = realpathSync(mkdtempSync(resolve(tmpdir(), "gauntlet-stage-npm-test-")));
   const outputDirectory = resolve(temporaryRoot, "output");
   mkdirSync(outputDirectory, { mode: 0o700 });
@@ -341,8 +341,8 @@ test("stages the seven catalogued npm artifacts without mutating their built sou
 
   try {
     const artifacts = await stageAll(REPOSITORY_ROOT, outputDirectory);
-    assert.equal(artifacts.length, 7);
-    assert.deepEqual(artifacts.map(({ kind }) => kind), Array(7).fill("npm"));
+    assert.equal(artifacts.length, 8);
+    assert.deepEqual(artifacts.map(({ kind }) => kind), Array(8).fill("npm"));
     assert.deepEqual(
       artifacts.map(({ name }) => name),
       [...RELEASE_ARTIFACTS.npm.map(({ name }) => name)].sort(),
@@ -592,7 +592,7 @@ test("invokes only pinned offline pnpm packing with a positive credential-free e
   try {
     await withPath(wrapper.path, () => stageAll(fixture.root, outputDirectory));
     const records = wrapper.records();
-    assert.equal(records.length, 8);
+    assert.equal(records.length, 9);
     assert.deepEqual(records[0].args, ["--version"]);
     const environmentKeys = [
       "CI",

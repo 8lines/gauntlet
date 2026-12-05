@@ -102,7 +102,7 @@ function securityReport() {
 
 function stageOutput(overrides = {}) {
   return jsonLine({
-    artifacts: 19,
+    artifacts: 20,
     outputDirectory: RELEASE_ROOT,
     releaseSet: SET,
     sourceCommit: COMMIT,
@@ -118,7 +118,7 @@ function inventoryReport(overrides = {}) {
     releaseSet: SET,
     sourceCommit: COMMIT,
     units: REPORTED_UNITS,
-    artifacts: 19,
+    artifacts: 20,
     manifestSha256: MANIFEST_SHA256,
     checksumsSha256: CHECKSUMS_SHA256,
     nativeImage: {
@@ -401,7 +401,7 @@ test("the complete dry-run orders every gate, rechecks source identity, and clea
   });
   assert.deepEqual(report.evidence, {
     inventory: {
-      artifacts: 19,
+      artifacts: 20,
       manifestSha256: MANIFEST_SHA256,
       checksumsSha256: CHECKSUMS_SHA256,
     },
@@ -582,7 +582,7 @@ test("malformed command results and unevidenced outputs fail closed at their own
     },
     ...[
       ["18 artifacts", { artifacts: 18 }],
-      ["20 artifacts", { artifacts: 20 }],
+      ["19 artifacts", { artifacts: 19 }],
       ["another release set", { releaseSet: "local-222222222222" }],
       ["another output directory", { outputDirectory: `${ROOT}/.artifacts/release/${VERSION}` }],
       ["another source commit", { sourceCommit: "2".repeat(40) }],

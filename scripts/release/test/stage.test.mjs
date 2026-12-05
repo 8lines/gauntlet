@@ -975,16 +975,17 @@ test("a dashboard-only plan stages the application and the skills archive and no
 test("a protocol cascade stages its npm units at their own versions with the application and skills", async (t) => {
   const cascade = {
     protocol: "0.2.0", "dashboard-client": "0.1.9", "typescript-core": "0.1.9", "typescript-node": "0.1.9",
-    "next-adapter": "0.1.9", "conformance-runner": "0.1.9", gauntlet: "0.1.9", skills: "0.1.9",
+    "next-adapter": "0.1.9", "conformance-runner": "0.1.9", e2e: "0.1.9", gauntlet: "0.1.9", skills: "0.1.9",
   };
   const { calls, manifest, report } = await stagePlan(t, cascade, Object.keys(cascade));
   assert.deepEqual(manifest.units.map(({ id }) => id), [
-    "protocol", "dashboard-client", "gauntlet", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "skills",
+    "protocol", "dashboard-client", "gauntlet", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "e2e", "skills",
   ]);
   assert.deepEqual(identities(manifest), [
     ...APPLICATION("0.1.9"),
     ["conformance-runner", "npm", "@8lines/gauntlet-conformance-runner", "npm/8lines-gauntlet-conformance-runner-0.1.9.tgz"],
     ["dashboard-client", "npm", "@8lines/gauntlet-dashboard-client", "npm/8lines-gauntlet-dashboard-client-0.1.9.tgz"],
+    ["e2e", "npm", "@8lines/gauntlet-e2e", "npm/8lines-gauntlet-e2e-0.1.9.tgz"],
     ["next-adapter", "npm", "@8lines/gauntlet-next-adapter", "npm/8lines-gauntlet-next-adapter-0.1.9.tgz"],
     ["protocol", "npm", "@8lines/gauntlet-protocol", "npm/8lines-gauntlet-protocol-0.2.0.tgz"],
     ["typescript-core", "npm", "@8lines/gauntlet-typescript-core", "npm/8lines-gauntlet-typescript-core-0.1.9.tgz"],
@@ -993,7 +994,7 @@ test("a protocol cascade stages its npm units at their own versions with the app
     ["skills", "skills", "gauntlet-skills", "skills/gauntlet-skills-0.1.9.tgz"],
   ]);
   const npmCall = calls.find(([phase]) => phase === "npm");
-  assert.deepEqual(npmCall[1], ["protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner"]);
+  assert.deepEqual(npmCall[1], ["protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "e2e"]);
   assert.deepEqual(Object.keys(npmCall[2]), NPM_UNIT_IDS);
   assert.deepEqual(npmCall[2], {
     protocol: "0.2.0",
@@ -1003,8 +1004,9 @@ test("a protocol cascade stages its npm units at their own versions with the app
     "next-adapter": "0.1.9",
     "conformance-runner": "0.1.9",
     widget: "0.1.8",
+    e2e: "0.1.9",
   });
-  assert.equal(report.artifacts, 14);
+  assert.equal(report.artifacts, 15);
 });
 
 test("a php-core plan stages exactly one Composer archive", async (t) => {

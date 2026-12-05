@@ -45,10 +45,10 @@ test("dependency order puts dependencies first", () => {
 
 test("a protocol change reaches every dependent and nothing else", () => {
   const fromProtocol = new Set(dependentsOf("protocol"));
-  for (const id of ["dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "gauntlet", "skills"]) {
+  for (const id of ["dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "e2e", "gauntlet", "skills"]) {
     assert.ok(fromProtocol.has(id), id);
   }
-  assert.equal(fromProtocol.size, 7);
+  assert.equal(fromProtocol.size, 8);
   assert.ok(!fromProtocol.has("php-core"));
   assert.deepEqual(dependentsOf("gauntlet"), ["skills"]);
   assert.deepEqual(dependentsOf("widget"), []);

@@ -277,7 +277,7 @@ test("hashes regular owned files and writes byte-identical canonical inventory",
   }
 });
 
-test("verifies the exact canonical 19-artifact inventory without external checksum tools", async () => {
+test("verifies the exact canonical 20-artifact inventory without external checksum tools", async () => {
   const root = sandbox();
   try {
     const artifacts = writeCanonicalReleaseArtifacts(root);
@@ -303,7 +303,7 @@ test("verifies the exact canonical 19-artifact inventory without external checks
       "protocol", "dashboard-client", "gauntlet", "typescript-core", "typescript-node", "next-adapter",
       "conformance-runner", "widget", "e2e", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills",
     ]);
-    assert.equal(report.artifacts, 19);
+    assert.equal(report.artifacts, 20);
     assert.deepEqual(Object.keys(report), [
       "schemaVersion", "ok", "releaseSet", "sourceCommit", "units", "artifacts", "manifestSha256",
       "checksumsSha256", "nativeImage", "multiPlatformOci", "helmChart",
@@ -312,17 +312,17 @@ test("verifies the exact canonical 19-artifact inventory without external checks
     assert.match(report.checksumsSha256, /^[0-9a-f]{64}$/u);
     assert.deepEqual(report.nativeImage, {
       path: "image/gauntlet-0.1.0.docker.tar",
-      sha256: createHash("sha256").update("artifact-13\n").digest("hex"),
+      sha256: createHash("sha256").update("artifact-14\n").digest("hex"),
     });
     assert.deepEqual(report.multiPlatformOci, {
       path: "image/gauntlet-0.1.0.oci.tar",
-      sha256: createHash("sha256").update("artifact-14\n").digest("hex"),
+      sha256: createHash("sha256").update("artifact-15\n").digest("hex"),
       platforms: ["linux/amd64", "linux/arm64"],
       verification: "deeply-validated-during-staging",
     });
     assert.deepEqual(report.helmChart, {
       path: "helm/gauntlet-0.1.0.tgz",
-      sha256: createHash("sha256").update("artifact-12\n").digest("hex"),
+      sha256: createHash("sha256").update("artifact-13\n").digest("hex"),
     });
   } finally {
     rmSync(root, { recursive: true, force: true });
