@@ -28,7 +28,11 @@ export function createControlPlaneClient(options: { baseUrl: string; token: stri
     }
     const response = await doFetch(new URL(path, base), init);
     if (!response.ok) throw new ControlPlaneHttpError(response.status, await readProblem(response));
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ControlPlaneHttpError(response.status);
+    }
   }
 
   return {

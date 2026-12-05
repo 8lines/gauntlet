@@ -88,3 +88,17 @@ test("never includes the token in error messages", async () => {
     await fake.close();
   }
 });
+
+test("maps a 2xx non-JSON body to ControlPlaneHttpError with that status", async () => {
+  const fake = await startFakeControlPlane({ "GET /api/v1/targets": () => ({ status: 200, contentType: "text/html", body: "<html>login</html>" }) });
+  try {
+    const client = createControlPlaneClient({ baseUrl: fake.url, token: "t0ken" });
+    await assert.rejects(client.listTargets(), (e: unknown) => {
+      assert.ok(e instanceof ControlPlaneHttpError);
+      assert.equal(e.status, 200);
+      return true;
+    });
+  } finally {
+    await fake.close();
+  }
+});
