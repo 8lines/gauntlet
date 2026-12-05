@@ -49,6 +49,15 @@ node scripts/skills/install.mjs --destination "$skills_destination" \
   gauntlet-app-integration gauntlet-extension-authoring gauntlet-upgrade
 ```
 
+For Claude Code:
+
+```sh
+mkdir -p "$HOME/.claude/skills"
+skills_destination="$(cd "$HOME/.claude/skills" && pwd -P)"
+node scripts/skills/install.mjs --destination "$skills_destination" \
+  gauntlet-app-integration gauntlet-extension-authoring gauntlet-upgrade
+```
+
 For an agent installation that discovers `~/.agents/skills`, use that absolute
 directory instead:
 
@@ -67,6 +76,13 @@ stale lock after the recorded process is gone. It never treats an active owner
 as stale. The command is not an upgrade tool: if a skill already exists,
 compare it, move it aside explicitly, and rerun the installer; never delete an
 unknown directory merely to make installation succeed.
+
+## Live verification
+
+After adding an operation, the extension skill can verify it against a running
+non-production target through MCP or e2e. See the
+[live verification reference](../skills/gauntlet-extension-authoring/references/live-verification.md)
+and [Gauntlet in e2e tests](integrations/e2e.md).
 
 ## Install from a release archive
 

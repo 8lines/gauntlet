@@ -68,6 +68,12 @@ testers can run placed operations without leaving the page under test. This is
 a separate, optional integration on top of the adapter above. See the
 [embeddable widget guide](widget.md).
 
+## End-to-end tests
+
+Tests written with [e2e](https://www.npmjs.com/package/e2e) can use an explicit
+allowlist of Gauntlet operations for test data, either as agent tools or from
+test code. See [Gauntlet in e2e tests](e2e.md).
+
 ## What to return from an integration change
 
 Record exact changed files, package versions, commands and outputs, deployed

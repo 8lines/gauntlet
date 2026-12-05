@@ -1,0 +1,1 @@
+{"name":"@8lines/gauntlet-e2e-example","private":true,"license":"Apache-2.0","type":"module","dependencies":{"@8lines/gauntlet-e2e":"workspace:*","ai":"7.0.180","e2e":"0.26.1"}}

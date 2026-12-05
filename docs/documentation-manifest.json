@@ -16,6 +16,7 @@
     "docs/safety/security-audit-2026-11.md",
     "docs/integrations/index.md",
     "docs/integrations/widget.md",
+    "docs/integrations/e2e.md",
     "docs/extensions/authoring.md",
     "docs/releases/installing-packages.md",
     "docs/releases/releasing.md",

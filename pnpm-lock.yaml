@@ -147,6 +147,18 @@ importers:
         specifier: 3.0.1
         version: 3.0.1(ajv@8.20.0)
 
+  examples/e2e:
+    dependencies:
+      '@8lines/gauntlet-e2e':
+        specifier: workspace:*
+        version: link:../../packages/e2e
+      ai:
+        specifier: 7.0.180
+        version: 7.0.180(zod@4.6.7)
+      e2e:
+        specifier: 0.26.1
+        version: 0.26.1(ai@7.0.180(zod@4.6.7))
+
   examples/next:
     dependencies:
       '@8lines/gauntlet-conformance-runner':

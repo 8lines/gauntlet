@@ -127,3 +127,4 @@ checked the final bytes.
 - 2026-12-01: Bind the committed Symfony bundle README. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-01: Bind the Symfony 7.4 locks updated for new advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: The extension authoring skill gained a live verification reference for MCP and e2e. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-05: The documentation gained the e2e integration guide and the Claude Code skills path. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
