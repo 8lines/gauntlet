@@ -900,7 +900,7 @@ function trivyArguments({ configDirectory, imageArchive, kind, repositorySnapsho
     "--env", "HOME=/tmp/home", "--env", "TRIVY_CACHE_DIR=/tmp/trivy-cache",
     "--mount", inputMount,
     "--mount", `type=bind,src=${safeDockerMountSource(configDirectory)},dst=/trivy-config,readonly`,
-    "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=2147483648,mode=1777",
+    "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=4294967296,mode=1777",
     TRIVY_IMAGE,
     "--config", "/trivy-config/config.yaml", "--cache-dir", "/tmp/trivy-cache", "--quiet", "--timeout", "5m0s",
     command,

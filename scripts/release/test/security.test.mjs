@@ -1068,7 +1068,7 @@ test("full release mode runs pinned required Trivy scans and audits pnpm from an
       assert.equal(request.args.includes("--severity"), false);
       assert.equal(request.args.includes("--ignore-unfixed"), false);
       assert.equal(request.args.filter((argument) => argument.endsWith(",readonly")).length >= 2, true);
-      assert.equal(request.args.includes("/tmp:rw,noexec,nosuid,nodev,size=2147483648,mode=1777"), true);
+      assert.equal(request.args.includes("/tmp:rw,noexec,nosuid,nodev,size=4294967296,mode=1777"), true);
       return request.args.includes("filesystem")
         ? cleanTrivyAudit("filesystem", Buffer.from(sentinel))
         : cleanTrivyAudit("image", Buffer.from(sentinel));
