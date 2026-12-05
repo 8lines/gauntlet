@@ -109,3 +109,16 @@ test("operation outside the allowlist is rejected", async () => {
     await fake.close();
   }
 });
+
+test("an app.open failure keeps the run context and not the URL", async () => {
+  const { fake, gauntlet } = await setup({ [CREATE]: () => ({ body: succeeded([artifact("browser-launch", "a1")]) }), [LAUNCH]: launchOk });
+  try {
+    const e = await caught(gauntlet.signIn({ open: () => Promise.reject(new Error(`goto ${URL_SECRET}`)) }, "auth.login"));
+    assert.equal(e.runId, "r1");
+    assert.equal(e.state, "succeeded");
+    assert.equal(e.cause, undefined);
+    assert.match(e.message, /could not open the sign-in page \(run r1\)\. Do not call again; check run r1\./);
+  } finally {
+    await fake.close();
+  }
+});

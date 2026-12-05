@@ -3,7 +3,7 @@ import type { DefinedTool } from "e2e/agent";
 import { createControlPlaneClient } from "./client.js";
 import { ControlPlaneHttpError, GauntletConfigError, GauntletRunError } from "./errors.js";
 import { createLaunchUrl } from "./launch.js";
-import { executeRun } from "./run.js";
+import { executeRun, runErrors } from "./run.js";
 
 export interface OperationOptions {
   readonly allowDestructive?: boolean;
@@ -112,7 +112,13 @@ export async function connectGauntlet(options: ConnectGauntletOptions): Promise<
         throw new GauntletRunError(`Operation "${operationId}" is not allowed to sign in; list it with launch: true`, { operationId, state: "rejected" });
       }
       const run = await executeRun(client, options.target, operation, input);
-      await app.open(await createLaunchUrl(client, options.target, operation, run));
+      const url = await createLaunchUrl(client, options.target, operation, run);
+      try {
+        await app.open(url);
+      } catch {
+        // The failure may quote the single-use URL, so it is dropped entirely.
+        throw runErrors(operation).fail(`Operation "${operationId}" could not open the sign-in page (run ${run.id}).`, { runId: run.id, state: run.state });
+      }
       return run.output;
     },
   };
