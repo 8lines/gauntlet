@@ -25,8 +25,18 @@ Users of this feature are developers using Gauntlet, not the Gauntlet team.
   an agent's `tools` in the e2e config. A tool marked `mutates: true` runs live
   even when e2e replays cached steps.
 - e2e can run agent steps on a local Claude Code or Codex sign-in through its
-  ACP executors (`claudeCode()`, `codex()`). Its docs say Claude Max/Team plans
-  consume API credits there and recommend API keys in CI.
+  ACP executors (`claudeCode()`, `codex()`). **An agents entry with an
+  `executor` takes no `tools`** (`tools` beside `executor` is
+  `INVALID_CONFIG`), so project tools only work with model-based agents:
+  ChatGPT Plus/Pro, GitHub Copilot, OpenCode Console, SuperGrok (via
+  `e2e login`) or an API key (Claude Max/Team pays from API credits).
+- e2e has `beforeAll`/`beforeEach`, and its `app` fixture's `open(url)` accepts
+  any absolute `http(s)` URL. The config is loaded with native ESM `import()`,
+  so top-level `await` works. Secrets are declared in config only; there is no
+  runtime registration.
+- Verified against `e2e@0.26.1` types: `defineTool(tool, { mutates,
+  platforms? })` and `getToolContext` come from `e2e/agent`; `tool` and
+  `jsonSchema` come from `ai` (`^7`, a peer of `e2e`).
 - `e2e mcp` is the reverse direction: an MCP server that gives Claude Code,
   Cursor or Codex a live session on the application.
 - Gauntlet already has:
@@ -52,6 +62,9 @@ Users of this feature are developers using Gauntlet, not the Gauntlet team.
    state it needs and the e2e agent calls the right Gauntlet action.
 2. Signing in as a test user through a Gauntlet session-launch artifact from
    inside an e2e test.
+2a. The same allowlisted operations usable from test code (`beforeEach`),
+   so setup and sign-in also work with Claude Code/Codex-login agents, which
+   cannot take project tools, and stay deterministic in CI. (User decision.)
 3. The extension-authoring skill gains an optional live-verification step:
    with Gauntlet MCP and `e2e mcp` connected to the developer's agent, it runs
    the new action, checks the effect in the UI and writes a `*.e2e.ts` test
@@ -66,8 +79,6 @@ Users of this feature are developers using Gauntlet, not the Gauntlet team.
 - An MCP client inside e2e, or changes to e2e itself.
 - Access to the whole target catalog.
 - New control-plane or adapter endpoints.
-- A deterministic `run(op, input)` helper for plain test code (option B from
-  the discussion). It can come later if developers ask for it.
 - Production targets. Gauntlet's existing production guards apply unchanged.
 
 ## Anti-goals (a failure even if it works)
@@ -112,13 +123,20 @@ Destructive operations need an additional explicit opt-in.
 
 ### API
 
-```ts
-// e2e.config.ts
-import { defineConfig } from 'e2e';
-import { claudeCode } from '@e2e-dev/acp';
-import { gauntletTools } from '@8lines/gauntlet-e2e';
+One entry point, `connectGauntlet(options)`, returns
+`{ tools, run, signIn }` built from the same allowlist and HTTP client:
 
-const gauntlet = await gauntletTools({
+- `tools`: e2e project tools for model-based agents.
+- `run(operationId, input)`: runs an allowlisted operation from test code and
+  resolves to its output; rejects with `GauntletRunError`.
+- `signIn(app, operationId, input)`: runs a `launch: true` operation, creates
+  the launch URL and calls `app.open(url)`. The link never reaches the model.
+
+```ts
+// tests/gauntlet.ts (imported by the config and by tests)
+import { connectGauntlet } from '@8lines/gauntlet-e2e';
+
+export const gauntlet = await connectGauntlet({
   baseUrl: process.env.GAUNTLET_URL!,      // control plane, incl. base path
   token: process.env.GAUNTLET_TOKEN!,      // Bearer API token
   target: 'shop-staging',
@@ -128,10 +146,14 @@ const gauntlet = await gauntletTools({
     'tenant.reset': { allowDestructive: true },
   },
 });
+```
 
-export default defineConfig({
-  agents: { default: { executor: claudeCode({ model: 'sonnet' }), tools: { ...gauntlet } } },
-});
+```ts
+// e2e.config.ts, model-based agent
+import { chatgpt } from 'e2e/oauth/chatgpt';
+import { gauntlet } from './tests/gauntlet.ts';
+
+export default { agents: { default: { model: chatgpt('gpt-6-luna'), tools: gauntlet.tools } } };
 ```
 
 ```ts
@@ -140,23 +162,27 @@ test('customer sees overdue banner', async ({ agent }) => {
   await agent.act('via Gauntlet create a customer with an overdue invoice and sign in as them');
   await agent.assert('the dashboard shows an overdue invoice banner');
 });
+
+// any agent, including a Claude Code login
+test('customer sees overdue banner (code setup)', async ({ app, agent }) => {
+  const { customerId } = await gauntlet.run('customers.create-with-overdue-invoice', {}) as { customerId: string };
+  await gauntlet.signIn(app, 'customers.sign-in-as', { customerId });
+  await agent.assert('the dashboard shows an overdue invoice banner');
+});
 ```
 
 ### Loading (at config time)
 
-- `gauntletTools` fetches each allowlisted operation definition once
+- `connectGauntlet` fetches each allowlisted operation definition once
   (`GET /operations/:o`) and builds one tool per operation.
 - It **throws** (fails the e2e run before any test) when: an operation is
   missing from the target; a `destructive` operation is listed without
-  `allowDestructive: true`; `launch: true` is set but the target lacks the
-  `gauntlet-session-launch@1` capability or a public URL *(definitions do not
-  declare artifacts, so this is the strongest load-time check; a run that
-  returns no launch artifact, or more than one, is a runtime tool error)*; the
+  `allowDestructive: true`; `launch: true` is set but the target manifest lacks the
+  `gauntlet-session-launch@1` profile *(definitions do not declare artifacts
+  and the control plane does not expose the public URL, so this is the
+  strongest load-time check; a run that returns no browser-launch artifact,
+  or more than one, or a launch the server refuses, is a runtime error)*; the
   token is rejected; `baseUrl` is not `http(s)`.
-- e2e's `defineConfig` documents no async form. The design assumes top-level
-  `await` in the ESM config module works. Verify this first; if it does not,
-  fall back to a generated snapshot (`gauntlet-e2e sync` writing the loaded
-  definitions to a file the config imports) and revisit this section.
 - Tool name: `gauntlet_` + operation ID with non-`[a-z0-9_]` characters
   replaced by `_`. A collision after sanitizing throws.
 - Tool description: operation title and description plus its impact.
@@ -218,7 +244,7 @@ the integration is non-production:
    confirmation records user authorization.
 2. Check the visible effect through `e2e mcp`.
 3. Write `tests/<operation>.e2e.ts` and add the operation to the
-   `gauntletTools` allowlist in the e2e config (destructive operations only
+   `connectGauntlet` allowlist in the e2e config (destructive operations only
    with an explicit statement from the developer).
 4. Report the run IDs and the e2e result in the skill's `Tests` evidence
    section.
@@ -246,10 +272,6 @@ already requires.
 
 ## Left to the builder
 
-- Exact e2e APIs for `defineTool` (`execute(input, executionOptions)`,
-  `getToolContext`), config typing, top-level `await` in the config, and
-  runtime secret registration — verify against the e2e docs/source before
-  coding.
 - SSE vs polling for waiting on runs.
 - Converting the operation JSON schema to what the AI SDK tool expects.
 - Which example application hosts the example test.
