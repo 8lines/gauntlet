@@ -196,3 +196,9 @@ test("extension guidance consistently describes replay-on-mismatched-input seman
   const skill = readFileSync(resolve(skillRoot, "SKILL.md"), "utf8");
   assert.ok(skill.trim().split(/\s+/u).length <= 500, "SKILL.md must remain at most 500 words");
 });
+
+test("live verification reference keeps the go-ahead and confirmation rules", () => {
+  const text = readFileSync(resolve(skillRoot, "references/live-verification.md"), "utf8").replace(/\s+/gu, " ");
+  assert.match(text, /needs the developer's explicit go-ahead in the conversation first\. Never infer it from the task, and never supply a confirmation the developer did not authorize\./u);
+  assert.match(text, /\(`allowDestructive: true`\) only after an explicit statement from the developer/u);
+});

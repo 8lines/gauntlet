@@ -11,9 +11,9 @@ non-production. Otherwise skip it and say so under `Tests`.
    `gauntlet_create_run`, then `gauntlet_get_run`, and compare the output with
    the capability contract. When `dryRunSupported` is true, do the dry run
    first. A real (non-dry) run needs the developer's explicit go-ahead in the
-   conversation first. Keep the same `idempotencyKey` when retrying
-   `gauntlet_create_run`; never retry a mutation with a new key. Never infer it from the task, and never supply a
-   confirmation the developer did not authorize.
+   conversation first. Never infer it from the task, and never supply a
+   confirmation the developer did not authorize. Keep the same `idempotencyKey`
+   when retrying `gauntlet_create_run`; never retry a mutation with a new key.
 2. **Check the effect:** use `e2e mcp` to observe the visible result of the run
    in the application.
 3. **Write the test:** create `tests/<operation>.e2e.ts` and add the operation to

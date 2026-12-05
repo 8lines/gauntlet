@@ -105,3 +105,4 @@ passes; never rewrite individual reviews to make a scenario aggregate uniform.
 - 2026-12-05: The extension authoring skill gained a live verification reference for MCP and e2e. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: The extension authoring skill restored its original gate wording. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: The documentation gained the e2e integration guide and the Claude Code skills path. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-05: The live verification reference keeps the go-ahead rule next to its subject. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.

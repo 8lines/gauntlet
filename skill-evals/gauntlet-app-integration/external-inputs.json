@@ -35,7 +35,7 @@
     },
     {
       "path": "scripts/release/release-model.mjs",
-      "sha256": "37c95198ec1dea16d4ebf56b33276d9d46a087d2b1fb0ae1ec1da8d14906f95a"
+      "sha256": "9e67bf73bd0b9a300f79b4dab6b15be5a4a891b0ddd1f553430cbc4c33d87d36"
     },
     {
       "path": "scripts/release/stage-composer.mjs",
