@@ -131,3 +131,15 @@ test("other HTTP failures become control-plane-error with the status", async () 
 test("toolNameFor sanitizes operation IDs", () => {
   assert.equal(toolNameFor("customers.create-with-overdue-invoice"), "gauntlet_customers_create_with_overdue_invoice");
 });
+
+test("a programming error during validation is not reported as an unreachable control plane", async () => {
+  await withFake(
+    {
+      "GET /api/v1/targets": targets(),
+      "GET /api/v1/targets/shop/operations/a.b": () => ({ body: { id: "a.b" } }),
+    },
+    async (url) => {
+      await assert.rejects(connectGauntlet(base(url)), (e: unknown) => e instanceof TypeError);
+    },
+  );
+});

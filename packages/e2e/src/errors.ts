@@ -15,8 +15,8 @@ export class GauntletConfigError extends Error {
   readonly code: GauntletConfigErrorCode;
   readonly status?: number;
 
-  constructor(code: GauntletConfigErrorCode, message: string, status?: number) {
-    super(message);
+  constructor(code: GauntletConfigErrorCode, message: string, status?: number, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "GauntletConfigError";
     this.code = code;
     if (status !== undefined) this.status = status;

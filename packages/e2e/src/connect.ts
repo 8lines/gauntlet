@@ -1,7 +1,8 @@
 import type { JsonObject, JsonValue, OperationDefinition } from "@8lines/gauntlet-protocol";
 import type { DefinedTool } from "e2e/agent";
 import { createControlPlaneClient } from "./client.js";
-import { ControlPlaneHttpError, GauntletConfigError } from "./errors.js";
+import { ControlPlaneHttpError, GauntletConfigError, GauntletRunError } from "./errors.js";
+import { executeRun } from "./run.js";
 
 export interface OperationOptions {
   readonly allowDestructive?: boolean;
@@ -46,55 +47,64 @@ export async function connectGauntlet(options: ConnectGauntletOptions): Promise<
 
   const client = createControlPlaneClient(options);
   const operations = new Map<string, LoadedOperation>();
+  let target: Awaited<ReturnType<typeof client.listTargets>>[number] | undefined;
+  let definitions: OperationDefinition[];
   try {
-    const target = (await client.listTargets()).find((t) => t.id === options.target);
-    if (!target) throw new GauntletConfigError("target-not-found", `Target "${options.target}" was not found on the control plane`);
-
-    const definitions = await Promise.all(
-      ids.map(async (id) => {
-        try {
-          return await client.getOperation(options.target, id);
-        } catch (e) {
-          if (e instanceof ControlPlaneHttpError && e.status === 404) {
-            throw new GauntletConfigError("operation-not-found", `Operation "${id}" was not found on target "${options.target}"`, 404);
+    target = (await client.listTargets()).find((t) => t.id === options.target);
+    if (target) {
+      definitions = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            return await client.getOperation(options.target, id);
+          } catch (e) {
+            if (e instanceof ControlPlaneHttpError && e.status === 404) {
+              throw new GauntletConfigError("operation-not-found", `Operation "${id}" was not found on target "${options.target}"`, 404);
+            }
+            throw e;
           }
-          throw e;
-        }
-      }),
-    );
-
-    ids.forEach((id, index) => {
-      const definition = definitions[index] as OperationDefinition;
-      const opts = options.operations[id] as OperationOptions;
-      if (definition.execution.impact === "destructive" && opts.allowDestructive !== true) {
-        throw new GauntletConfigError("destructive-not-allowed", `Operation "${id}" is destructive; set allowDestructive: true to allow it`);
-      }
-      if (opts.launch === true && !target.manifest?.profiles?.includes(LAUNCH_PROFILE)) {
-        throw new GauntletConfigError("launch-unsupported", `Target "${options.target}" does not support ${LAUNCH_PROFILE}, required for launch on "${id}"`);
-      }
-      if (definition.inputHandling?.rules.some((r) => r.kind === "secret" || r.kind === "file")) {
-        throw new GauntletConfigError("unsupported-input", `Operation "${id}" takes secret or file input, which e2e tests cannot supply`);
-      }
-      const toolName = toolNameFor(id);
-      const clash = [...operations.values()].find((o) => o.toolName === toolName);
-      if (clash) {
-        throw new GauntletConfigError("tool-name-collision", `Operations "${clash.id}" and "${id}" both map to tool name "${toolName}"`);
-      }
-      operations.set(id, { id, toolName, definition, options: opts });
-    });
+        }),
+      );
+    }
   } catch (e) {
     if (e instanceof GauntletConfigError) throw e;
     if (e instanceof ControlPlaneHttpError) {
-      if (e.status === 401) throw new GauntletConfigError("unauthorized", "The control plane rejected the token (401)", 401);
-      throw new GauntletConfigError("control-plane-error", `Control plane request failed with status ${e.status}`, e.status);
+      if (e.status === 401) throw new GauntletConfigError("unauthorized", "The control plane rejected the token (401)", 401, e);
+      throw new GauntletConfigError("control-plane-error", `Control plane request failed with status ${e.status}`, e.status, e);
     }
-    throw new GauntletConfigError("control-plane-error", "Could not reach the control plane");
+    throw new GauntletConfigError("control-plane-error", "Could not reach the control plane", undefined, e);
   }
+  if (!target) throw new GauntletConfigError("target-not-found", `Target "${options.target}" was not found on the control plane`);
+
+  ids.forEach((id, index) => {
+    const definition = definitions[index] as OperationDefinition;
+    const opts = options.operations[id] as OperationOptions;
+    if (definition.execution.impact === "destructive" && opts.allowDestructive !== true) {
+      throw new GauntletConfigError("destructive-not-allowed", `Operation "${id}" is destructive; set allowDestructive: true to allow it`);
+    }
+    if (opts.launch === true && !target.manifest?.profiles?.includes(LAUNCH_PROFILE)) {
+      throw new GauntletConfigError("launch-unsupported", `Target "${options.target}" does not support ${LAUNCH_PROFILE}, required for launch on "${id}"`);
+    }
+    if (definition.inputHandling?.rules.some((r) => r.kind === "secret" || r.kind === "file")) {
+      throw new GauntletConfigError("unsupported-input", `Operation "${id}" takes secret or file input, which e2e tests cannot supply`);
+    }
+    const toolName = toolNameFor(id);
+    const clash = [...operations.values()].find((o) => o.toolName === toolName);
+    if (clash) {
+      throw new GauntletConfigError("tool-name-collision", `Operations "${clash.id}" and "${id}" both map to tool name "${toolName}"`);
+    }
+    operations.set(id, { id, toolName, definition, options: opts });
+  });
 
   // Later tasks replace these stubs.
   return {
     tools: {},
-    run: () => Promise.reject(new Error("not implemented")),
+    async run(operationId, input = {}) {
+      const operation = operations.get(operationId);
+      if (!operation) {
+        throw new GauntletRunError(`Operation "${operationId}" is not in the allowlist`, { operationId, state: "rejected" });
+      }
+      return (await executeRun(client, options.target, operation, input)).output;
+    },
     signIn: () => Promise.reject(new Error("not implemented")),
   };
 }
