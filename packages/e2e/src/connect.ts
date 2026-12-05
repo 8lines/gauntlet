@@ -2,6 +2,7 @@ import type { JsonObject, JsonValue, OperationDefinition } from "@8lines/gauntle
 import type { DefinedTool } from "e2e/agent";
 import { createControlPlaneClient } from "./client.js";
 import { ControlPlaneHttpError, GauntletConfigError, GauntletRunError } from "./errors.js";
+import { createLaunchUrl } from "./launch.js";
 import { executeRun } from "./run.js";
 
 export interface OperationOptions {
@@ -105,6 +106,14 @@ export async function connectGauntlet(options: ConnectGauntletOptions): Promise<
       }
       return (await executeRun(client, options.target, operation, input)).output;
     },
-    signIn: () => Promise.reject(new Error("not implemented")),
+    async signIn(app, operationId, input = {}) {
+      const operation = operations.get(operationId);
+      if (!operation || operation.options.launch !== true) {
+        throw new GauntletRunError(`Operation "${operationId}" is not allowed to sign in; list it with launch: true`, { operationId, state: "rejected" });
+      }
+      const run = await executeRun(client, options.target, operation, input);
+      await app.open(await createLaunchUrl(client, options.target, operation, run));
+      return run.output;
+    },
   };
 }

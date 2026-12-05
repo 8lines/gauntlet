@@ -12,17 +12,9 @@ type RunErrorDetails = Omit<ConstructorParameters<typeof GauntletRunError>[1], "
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Creates a run and waits for it; resolves only with a succeeded run. Never retries and never cancels. */
-export async function executeRun(
-  client: ControlPlaneClient,
-  targetId: string,
-  operation: LoadedOperation,
-  input: JsonObject,
-  options: { pollMs?: number } = {},
-): Promise<Run> {
-  const { definition } = operation;
-  const { impact, confirmationRequired, idempotency } = definition.execution;
-  const mutating = impact !== "read";
+/** Builds run errors for an operation; mutating operations get the "do not call again" suffix once a run exists. */
+export function runErrors(operation: LoadedOperation) {
+  const mutating = operation.definition.execution.impact !== "read";
   const fail = (message: string, details: RunErrorDetails) => {
     const suffix = mutating && details.runId ? ` Do not call again; check run ${details.runId}.` : "";
     return new GauntletRunError(`${message}${suffix}`, { ...details, operationId: operation.id });
@@ -34,6 +26,20 @@ export async function executeRun(
     }
     return fail(`Operation "${operation.id}" could not reach the control plane${runId ? ` (run ${runId})` : ""}.`, runId ? { runId } : {});
   };
+  return { fail, fromTransport };
+}
+
+/** Creates a run and waits for it; resolves only with a succeeded run. Never retries and never cancels. */
+export async function executeRun(
+  client: ControlPlaneClient,
+  targetId: string,
+  operation: LoadedOperation,
+  input: JsonObject,
+  options: { pollMs?: number } = {},
+): Promise<Run> {
+  const { definition } = operation;
+  const { impact, confirmationRequired, idempotency } = definition.execution;
+  const { fail, fromTransport } = runErrors(operation);
 
   const body: CreateRunRequest = {
     operationRevision: definition.revision,
