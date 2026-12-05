@@ -89,7 +89,7 @@ test("plan files round-trip only in canonical form", () => {
 
 test("the all-units plan covers the whole catalog at current versions", () => {
   const plan = allUnitsPlan(versionsAt("0.1.8"));
-  assert.equal(plan.units.length, 13);
+  assert.equal(plan.units.length, 14);
   assert.ok(plan.units.every(({ from, to }) => from === null && to === "0.1.8"));
 });
 
@@ -174,7 +174,7 @@ test("plan files are regular in-repository files and an absent default plan mean
   const readVersions = () => versionsAt("0.1.8", DASHBOARD);
   const fallback = resolveReleasePlan(root, null, { readVersions });
   assert.equal(fallback.path, null);
-  assert.equal(fallback.plan.units.length, 13);
+  assert.equal(fallback.plan.units.length, 14);
   assert.throws(() => resolveReleasePlan(root, ".release/plan.json", { readVersions }), /Release plan is missing/u);
   mkdirSync(join(root, ".release"));
   const plan = buildReleasePlan(readVersions(), baselineTags());

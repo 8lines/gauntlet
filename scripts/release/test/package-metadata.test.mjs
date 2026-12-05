@@ -52,6 +52,7 @@ const NPM_DESCRIPTIONS = new Map([
   ],
   [
     "@8lines/gauntlet-widget",
+    "@8lines/gauntlet-e2e",
     "Typed, SSR-safe commands and page-subject types for embedding the Gauntlet widget in a web application.",
   ],
 ]);
@@ -188,7 +189,7 @@ test("the Apache License 2.0 text has exact pinned bytes and eleven identical di
   assert.equal(createHash("sha256").update(rootLicense).digest("hex"), LICENSE_SHA256);
   assert.equal(rootLicense.includes(0x0d), false);
   assert.match(rootLicense.toString("ascii"), /^\n {33}Apache License\n {27}Version 2\.0, January 2004\n/u);
-  assert.equal(PACKAGE_LICENSE_PATHS.length, 11);
+  assert.equal(PACKAGE_LICENSE_PATHS.length, 12);
 
   for (const relativePath of PACKAGE_LICENSE_PATHS) {
     assertClosedRegularFile(relativePath);

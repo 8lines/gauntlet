@@ -44,7 +44,7 @@ export const RELEASE_TEXT_UNITS = [
   ["docs/releases/installing-packages.md", [
     ["protocol", 2], ["typescript-core", 2], ["typescript-node", 2], ["symfony-bundle", 2], ["php-core", 2],
     ["java-core", 2], ["spring-boot-starter", 2], ["gauntlet", 4], ["dashboard-client", 1], ["next-adapter", 1],
-    ["conformance-runner", 1], ["widget", 1], ["skills", 1],
+    ["conformance-runner", 1], ["widget", 1], ["e2e", 1], ["skills", 1],
   ]],
   ["docs/integrations/index.md", [
     ["typescript-core", 2], ["typescript-node", 1], ["next-adapter", 1], ["php-core", 1], ["symfony-bundle", 1],
@@ -93,6 +93,7 @@ export const PACKAGE_IDENTITIES = [
   ["packages/typescript/next/package.json", "@8lines/gauntlet-next-adapter"],
   ["conformance/runner/package.json", "@8lines/gauntlet-conformance-runner"],
   ["packages/widget/package.json", "@8lines/gauntlet-widget"],
+  ["packages/e2e/package.json", "@8lines/gauntlet-e2e"],
   ["apps/dashboard/package.json", "@8lines/gauntlet-dashboard"],
   ["apps/server/package.json", "@8lines/gauntlet-server"],
 ];

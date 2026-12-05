@@ -22,6 +22,7 @@ moving a unit's version by hand moves its version cell here too.
 | `next-adapter` | 0.1.9 | protocol 1 | none |
 | `conformance-runner` | 0.2.0 | protocol 1 | none |
 | `widget` | 0.1.8 | none | none |
+| `e2e` | 0.1.0 | none | none |
 | `php-core` | 0.2.0 | protocol 1 | none |
 | `symfony-bundle` | 0.2.0 | protocol 1 | none |
 | `java-core` | 0.3.0 | protocol 1 | none |

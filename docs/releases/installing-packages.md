@@ -36,6 +36,7 @@ current. Which package versions work with which application release is listed in
 | `next-adapter` | `@8lines/gauntlet-next-adapter` | 0.1.9 |
 | `conformance-runner` | `@8lines/gauntlet-conformance-runner` | 0.2.0 |
 | `widget` | `@8lines/gauntlet-widget` | 0.1.8 |
+| `e2e` | `@8lines/gauntlet-e2e` | 0.1.0 |
 | `php-core` | `8lines/gauntlet-php-core` | 0.2.0 |
 | `symfony-bundle` | `8lines/gauntlet-symfony-bundle` | 0.2.0 |
 | `java-core` | `dev.8lines.gauntlet:core` | 0.3.0 |
@@ -57,7 +58,8 @@ pnpm add @8lines/gauntlet-protocol@0.2.0 \
 The published packages are `@8lines/gauntlet-protocol`,
 `@8lines/gauntlet-dashboard-client`, `@8lines/gauntlet-typescript-core`,
 `@8lines/gauntlet-typescript-node`, `@8lines/gauntlet-next-adapter`,
-`@8lines/gauntlet-widget`, and `@8lines/gauntlet-conformance-runner`. They are
+`@8lines/gauntlet-widget`, `@8lines/gauntlet-e2e`, and
+`@8lines/gauntlet-conformance-runner`. They are
 published from the tag-triggered release workflow; verify the registry
 signatures in a consumer with `npm audit signatures`. They carry no npm
 provenance attestation yet: npm accepts provenance only from GitHub-hosted

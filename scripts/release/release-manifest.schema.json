@@ -41,7 +41,7 @@
       "required": ["id", "version", "tag"],
       "properties": {
         "id": {
-          "enum": ["gauntlet", "protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "widget", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills"]
+          "enum": ["gauntlet", "protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "widget", "e2e", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills"]
         },
         "version": {
           "type": "string",
@@ -60,7 +60,7 @@
       "required": ["unit", "kind", "name", "path", "sha256"],
       "properties": {
         "unit": {
-          "enum": ["gauntlet", "protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "widget", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills"]
+          "enum": ["gauntlet", "protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter", "conformance-runner", "widget", "e2e", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills"]
         },
         "kind": {
           "enum": ["npm", "composer", "maven", "compose", "helm", "oci", "docker", "skills", "sbom", "provenance", "security"]

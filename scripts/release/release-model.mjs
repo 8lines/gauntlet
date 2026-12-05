@@ -43,6 +43,7 @@ const releaseArtifacts = {
     { name: "@8lines/gauntlet-next-adapter", directory: "packages/typescript/next", registry: "https://registry.npmjs.org/" },
     { name: "@8lines/gauntlet-conformance-runner", directory: "conformance/runner", registry: "https://registry.npmjs.org/" },
     { name: "@8lines/gauntlet-widget", directory: "packages/widget", registry: "https://registry.npmjs.org/" },
+    { name: "@8lines/gauntlet-e2e", directory: "packages/e2e", registry: "https://registry.npmjs.org/" },
   ],
   composer: [
     {
@@ -120,8 +121,8 @@ function assertReleaseCatalog(catalog) {
     catalog.chart,
     catalog.skills,
   ];
-  if (catalog.npm.length !== 7 || catalog.composer.length !== 2 || catalog.maven.length !== 2 || records.length !== 15) {
-    throw new Error("Release catalog must contain exactly fifteen artifacts");
+  if (catalog.npm.length !== 8 || catalog.composer.length !== 2 || catalog.maven.length !== 2 || records.length !== 16) {
+    throw new Error("Release catalog must contain exactly sixteen artifacts");
   }
   if (new Set(records.map(({ name }) => name)).size !== records.length) {
     throw new Error("Release catalog contains a duplicate artifact identity");

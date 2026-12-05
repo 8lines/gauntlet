@@ -151,7 +151,7 @@ test("derives registry-comparable evidence from every staged release unit", asyn
   const collected = await collectReleaseEvidence({ releaseDirectory: fixture.root, sourceCommit: COMMIT });
   assert.equal(collected.releaseSet, SET);
   assert.equal(Object.isFrozen(collected), true);
-  assert.equal(collected.units.length, 13);
+  assert.equal(collected.units.length, 14);
   for (const { id, version, tag, evidence } of collected.units) {
     assert.equal(version, VERSION);
     assert.equal(tag, tagOf(id));
@@ -167,7 +167,7 @@ test("derives registry-comparable evidence from every staged release unit", asyn
   assert.match(byId["java-core"]["maven:core"], /^[0-9a-f]{64}$/u);
   assert.match(byId["php-core"]["composer:php-core"], /^[0-9a-f]{40}$/u);
   assert.notEqual(byId["php-core"]["composer:php-core"], byId["symfony-bundle"]["composer:symfony-bundle"]);
-  assert.equal(new Set(collected.units.map(({ id, tag }) => collected.units.find((unit) => unit.id === id).evidence[`github:${tag}`])).size, 13);
+  assert.equal(new Set(collected.units.map(({ id, tag }) => collected.units.find((unit) => unit.id === id).evidence[`github:${tag}`])).size, 14);
 });
 
 test("the expected image digest cross-check treats an empty value as unset and fails closed on a difference", async (t) => {

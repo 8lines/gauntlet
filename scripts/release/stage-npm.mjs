@@ -124,6 +124,17 @@ const CONTRACTS = Object.freeze({
       ".": Object.freeze({ types: "./dist/index.d.ts", import: "./dist/index.js" }),
     }),
   }),
+  "@8lines/gauntlet-e2e": Object.freeze({
+    files: Object.freeze(["dist", "README.md", "LICENSE"]),
+    roots: Object.freeze(["dist"]),
+    engines: Object.freeze({ node: ">=24.8 <27" }),
+    exports: Object.freeze({
+      ".": Object.freeze({ types: "./dist/index.d.ts", import: "./dist/index.js" }),
+    }),
+    dependencies: Object.freeze({ "@8lines/gauntlet-protocol": "workspace:*" }),
+    devDependencies: Object.freeze({ ai: "7.0.180", e2e: "0.26.1" }),
+    peerDependencies: Object.freeze({ ai: "^7.0.0", e2e: "^0.26.1" }),
+  }),
 });
 
 function binaryCompare(left, right) {
@@ -349,7 +360,7 @@ function validateManifest(manifest, artifact, version, contract) {
     if (manifest.name !== artifact.name || manifest.version !== version || manifest.type !== "module"
         || manifest.license !== "Apache-2.0" || manifest.private !== undefined
         || typeof manifest.description !== "string" || manifest.description.length === 0
-        || !exactJson(manifest.engines, { node: ">=24 <27" })
+        || !exactJson(manifest.engines, contract.engines ?? { node: ">=24 <27" })
         || !exactJson(manifest.repository, {
           type: "git",
           url: "https://github.com/8lines/gauntlet.git",
@@ -361,12 +372,14 @@ function validateManifest(manifest, artifact, version, contract) {
         || !exactJson(manifest.bin, contract.bin)
         || !exactJson(manifest.dependencies, contract.dependencies)
         || !exactJson(manifest.devDependencies, contract.devDependencies)
+        || !exactJson(manifest.peerDependencies, contract.peerDependencies)
         || manifest.scripts === null || typeof manifest.scripts !== "object" || Array.isArray(manifest.scripts)) {
       throw new Error();
     }
     const allowedKeys = new Set([
       "name", "description", "version", "type", "license", "engines", "repository", "publishConfig",
       "exports", "files", "bin", "scripts", "dependencies", "devDependencies",
+      "peerDependencies",
     ]);
     if (Object.keys(manifest).some((key) => !allowedKeys.has(key))) throw new Error();
     for (const section of ["dependencies", "devDependencies"]) {
@@ -406,6 +419,7 @@ function projectedManifest(manifest, version, versions) {
     files: manifest.files,
     ...(manifest.bin === undefined ? {} : { bin: manifest.bin }),
     ...(Object.keys(dependencies).length === 0 ? {} : { dependencies }),
+    ...(manifest.peerDependencies === undefined ? {} : { peerDependencies: manifest.peerDependencies }),
   };
   return Buffer.from(`${JSON.stringify(projected, null, 2)}\n`);
 }

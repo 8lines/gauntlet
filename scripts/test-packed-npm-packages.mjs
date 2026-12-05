@@ -313,7 +313,7 @@ try {
     include: NPM_UNIT_IDS,
   });
   assert.deepEqual(artifacts.map(({ name }) => name), [...PACKAGE_NAMES].sort(binaryCompare));
-  assert.equal(artifacts.length, 7);
+  assert.equal(artifacts.length, 8);
   for (const artifact of artifacts) {
     assert.equal(artifact.kind, "npm");
     assert.equal(artifact.version, UNIT_VERSIONS.get(unitIdForArtifact(artifact.name)));
@@ -361,6 +361,9 @@ try {
     "--config.offline=true",
     "--config.ignore-scripts=true",
     "--config.ignore-pnpmfile=true",
+    // The e2e package peers on ai and e2e, which are not vendored offline; its entrypoint is resolved, not imported.
+    "--config.auto-install-peers=false",
+    "--config.strict-peer-dependencies=false",
     "install",
     "--lockfile=false",
     "--store-dir",

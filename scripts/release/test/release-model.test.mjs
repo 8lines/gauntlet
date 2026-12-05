@@ -64,6 +64,7 @@ const EXPECTED_ARTIFACTS = {
     ["@8lines/gauntlet-next-adapter", "packages/typescript/next", "https://registry.npmjs.org/"],
     ["@8lines/gauntlet-conformance-runner", "conformance/runner", "https://registry.npmjs.org/"],
     ["@8lines/gauntlet-widget", "packages/widget", "https://registry.npmjs.org/"],
+    ["@8lines/gauntlet-e2e", "packages/e2e", "https://registry.npmjs.org/"],
   ],
   composer: [
     [
@@ -172,7 +173,7 @@ test("accepts only an exact stable ASCII SemVer VERSION record", () => {
   }
 });
 
-test("freezes the fifteen fixed release artifact identities and destinations", () => {
+test("freezes the sixteen fixed release artifact identities and destinations", () => {
   assert.deepEqual(
     RELEASE_ARTIFACTS.npm.map(({ name, directory, registry }) => [name, directory, registry]),
     EXPECTED_ARTIFACTS.npm,
@@ -211,9 +212,9 @@ test("freezes the fifteen fixed release artifact identities and destinations", (
     RELEASE_ARTIFACTS.chart,
     RELEASE_ARTIFACTS.skills,
   ];
-  assert.equal(records.length, 15);
-  assert.equal(new Set(records.map(({ name }) => name)).size, 15);
-  assert.deepEqual(RELEASE_ARTIFACTS.npm.map((record) => Object.keys(record)), Array(7).fill(["name", "directory", "registry"]));
+  assert.equal(records.length, 16);
+  assert.equal(new Set(records.map(({ name }) => name)).size, 16);
+  assert.deepEqual(RELEASE_ARTIFACTS.npm.map((record) => Object.keys(record)), Array(8).fill(["name", "directory", "registry"]));
   assert.deepEqual(
     RELEASE_ARTIFACTS.composer.map((record) => Object.keys(record)),
     Array(2).fill(["name", "directory", "repository", "repositoryUrl"]),
@@ -235,7 +236,7 @@ test("freezes the fifteen fixed release artifact identities and destinations", (
     RELEASE_ARTIFACTS.chart.directory,
     RELEASE_ARTIFACTS.skills.directory,
   ];
-  assert.equal(new Set(paths).size, 15);
+  assert.equal(new Set(paths).size, 16);
   assert.deepEqual([...paths].sort((left, right) => Buffer.compare(Buffer.from(left), Buffer.from(right))), [
     ".",
     "conformance/runner",
@@ -1206,7 +1207,7 @@ test("returns bounded one-line JSON for checks, mismatches, sets, and invalid CL
       units: RELEASE_UNITS.map(({ id }) => `${id} 0.1.0`),
       version: "0.1.0",
     });
-    assert.equal(JSON.parse(checked.stdout).units.length, 13);
+    assert.equal(JSON.parse(checked.stdout).units.length, 14);
 
     writeFixtureFile(
       root,

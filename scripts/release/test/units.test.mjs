@@ -9,10 +9,10 @@ import { RELEASE_UNITS, dependencyOrder, dependentsOf, unitById, unitTag, valida
 
 const IDS = [
   "gauntlet", "protocol", "dashboard-client", "typescript-core", "typescript-node", "next-adapter",
-  "conformance-runner", "widget", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills",
+  "conformance-runner", "widget", "e2e", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills",
 ];
 
-test("the catalog holds the thirteen spec units in a fixed order", () => {
+test("the catalog holds the fourteen spec units in a fixed order", () => {
   assert.deepEqual(RELEASE_UNITS.map(({ id }) => id), IDS);
   assert.equal(Object.isFrozen(RELEASE_UNITS), true);
   assert.equal(Object.isFrozen(RELEASE_UNITS[0].dependsOn), true);
@@ -68,7 +68,7 @@ const ROOT = new URL("../../..", import.meta.url).pathname;
 
 test("every unit reads a stable version from the repository", () => {
   const versions = readUnitVersions(ROOT);
-  assert.equal(versions.size, 13);
+  assert.equal(versions.size, 14);
   for (const [id, version] of versions) assert.match(version, /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/, id);
 });
 

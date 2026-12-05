@@ -66,6 +66,7 @@ const RELEASE_ARTIFACT_FIXTURES = Object.freeze([
   ["next-adapter", "npm", "@8lines/gauntlet-next-adapter", "npm/8lines-gauntlet-next-adapter-0.1.0.tgz"],
   ["conformance-runner", "npm", "@8lines/gauntlet-conformance-runner", "npm/8lines-gauntlet-conformance-runner-0.1.0.tgz"],
   ["widget", "npm", "@8lines/gauntlet-widget", "npm/8lines-gauntlet-widget-0.1.0.tgz"],
+  ["e2e", "npm", "@8lines/gauntlet-e2e", "npm/8lines-gauntlet-e2e-0.1.0.tgz"],
   ["php-core", "composer", "8lines/gauntlet-php-core", "composer/artifacts/gauntlet-php-core-0.1.0.tar.gz"],
   ["symfony-bundle", "composer", "8lines/gauntlet-symfony-bundle", "composer/artifacts/gauntlet-symfony-bundle-0.1.0.tar.gz"],
   ["java-core", "maven", "dev.8lines.gauntlet:core", "maven/artifacts/gauntlet-core-0.1.0.tar.gz"],
@@ -223,7 +224,7 @@ test("expected artifacts are one archive per package unit and seven for the appl
   assert.deepEqual(expectedUnitArtifacts("gauntlet", "0.1.9").map(({ kind }) => kind), [
     "compose", "docker", "helm", "oci", "provenance", "sbom", "sbom",
   ]);
-  assert.equal(expectedReleaseArtifacts(RELEASE_UNITS.map(({ id }) => ({ id, version: "0.1.8" }))).length, 19);
+  assert.equal(expectedReleaseArtifacts(RELEASE_UNITS.map(({ id }) => ({ id, version: "0.1.8" }))).length, 20);
   assert.deepEqual(
     expectedReleaseArtifacts(ALL_UNITS).map(({ unit, kind, name, path }) => [unit, kind, name, path]),
     [...RELEASE_ARTIFACT_FIXTURES].sort((left, right) => Buffer.compare(
@@ -300,7 +301,7 @@ test("verifies the exact canonical 19-artifact inventory without external checks
     assert.equal(report.sourceCommit, COMMIT);
     assert.deepEqual(report.units.map(({ id }) => id), [
       "protocol", "dashboard-client", "gauntlet", "typescript-core", "typescript-node", "next-adapter",
-      "conformance-runner", "widget", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills",
+      "conformance-runner", "widget", "e2e", "php-core", "symfony-bundle", "java-core", "spring-boot-starter", "skills",
     ]);
     assert.equal(report.artifacts, 19);
     assert.deepEqual(Object.keys(report), [

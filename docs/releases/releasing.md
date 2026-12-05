@@ -32,10 +32,10 @@ the explicit publication trigger.
 
 ## Release units
 
-Gauntlet is released as thirteen units, each with its own version and its own
+Gauntlet is released as fourteen units, each with its own version and its own
 tag: `gauntlet` (the application, tag `v<version>`), `protocol`,
 `dashboard-client`, `typescript-core`, `typescript-node`, `next-adapter`,
-`conformance-runner`, `widget`, `php-core`, `symfony-bundle`, `java-core`,
+`conformance-runner`, `widget`, `e2e`, `php-core`, `symfony-bundle`, `java-core`,
 `spring-boot-starter`, and `skills` (tag `<unit>-v<version>`). The catalog lives
 in `scripts/release/units.mjs`, and every unit reads its version from its own
 manifest or `VERSION` file.

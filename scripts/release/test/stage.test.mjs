@@ -250,7 +250,7 @@ test("archives Composer and Maven support trees without leaving untracked releas
     "sbom:linux/arm64",
     "inventory",
   ]);
-  assert.equal(manifest.artifacts.length, 19);
+  assert.equal(manifest.artifacts.length, 20);
   assert.deepEqual(
     manifest.artifacts.filter(({ kind }) => kind === "skills").map(({ name, path }) => ({ name, path })),
     [{ name: "gauntlet-skills", path: "skills/gauntlet-skills-0.1.0.tgz" }],

@@ -46,6 +46,7 @@ const units = [
   npm("next-adapter", "packages/typescript/next", "@8lines/gauntlet-next-adapter", ["typescript-node"], ["node", "conformance"]),
   npm("conformance-runner", "conformance/runner", "@8lines/gauntlet-conformance-runner", ["protocol"], ["node", "conformance"]),
   npm("widget", "packages/widget", "@8lines/gauntlet-widget", [], ["node", "widget"], false),
+  npm("e2e", "packages/e2e", "@8lines/gauntlet-e2e", ["protocol"], ["node"], false),
   {
     id: "php-core",
     kind: "composer",

@@ -42,6 +42,7 @@ const FIXTURE_ROOTS = new Map([
   ["@8lines/gauntlet-next-adapter", ["dist"]],
   ["@8lines/gauntlet-conformance-runner", ["dist"]],
   ["@8lines/gauntlet-widget", ["dist"]],
+  ["@8lines/gauntlet-e2e", ["dist"]],
 ]);
 const EXACT_FILES = new Map([
   ["@8lines/gauntlet-protocol", ["dist", "schemas", "openapi", "fixtures", "README.md", "LICENSE"]],
@@ -51,6 +52,7 @@ const EXACT_FILES = new Map([
   ["@8lines/gauntlet-next-adapter", ["dist", "README.md", "LICENSE"]],
   ["@8lines/gauntlet-conformance-runner", ["dist", "README.md", "LICENSE"]],
   ["@8lines/gauntlet-widget", ["dist", "README.md", "LICENSE"]],
+  ["@8lines/gauntlet-e2e", ["dist", "README.md", "LICENSE"]],
 ]);
 
 function tarField(header, offset, length) {
