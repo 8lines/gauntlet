@@ -26,5 +26,5 @@ moving a unit's version by hand moves its version cell here too.
 | `php-core` | 0.2.0 | protocol 1 | none |
 | `symfony-bundle` | 0.2.0 | protocol 1 | none |
 | `java-core` | 0.3.0 | protocol 1 | none |
-| `spring-boot-starter` | 0.3.0 | protocol 1 | none |
+| `spring-boot-starter` | 0.3.1 | protocol 1 | none |
 | `skills` | 0.2.0 | none | none |

@@ -40,7 +40,7 @@ current. Which package versions work with which application release is listed in
 | `php-core` | `8lines/gauntlet-php-core` | 0.2.0 |
 | `symfony-bundle` | `8lines/gauntlet-symfony-bundle` | 0.2.0 |
 | `java-core` | `dev.8lines.gauntlet:core` | 0.3.0 |
-| `spring-boot-starter` | `dev.8lines.gauntlet:spring-boot-starter` | 0.3.0 |
+| `spring-boot-starter` | `dev.8lines.gauntlet:spring-boot-starter` | 0.3.1 |
 | `skills` | `gauntlet-skills` | 0.2.0 |
 <!-- gauntlet:unit-versions:end -->
 
@@ -105,7 +105,7 @@ Consume immutable coordinates:
 
 ```text
 dev.8lines.gauntlet:core:0.3.0
-dev.8lines.gauntlet:spring-boot-starter:0.3.0
+dev.8lines.gauntlet:spring-boot-starter:0.3.1
 ```
 
 Keep Gradle dependency verification and lock metadata enabled in the consumer.

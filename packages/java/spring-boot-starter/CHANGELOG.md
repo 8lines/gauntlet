@@ -10,6 +10,12 @@ Releases up to 0.1.8 were published together with the application and are record
 
 ## Unreleased
 
+## [0.3.1] - 2026-12-11
+
+### Changed
+
+- Republishes 0.3.0 under a new version with no code changes: the 0.3.0 release run timed out after Maven Central accepted the artifact but before its GitHub Release was created. Use 0.3.1.
+
 ## [0.3.0] - 2026-12-05
 
 ### Changed

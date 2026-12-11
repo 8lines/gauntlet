@@ -488,7 +488,8 @@ jobs:
       && ((contains(fromJSON(needs.plan.outputs.gates), 'security') && needs.security.result == 'success') || (!contains(fromJSON(needs.plan.outputs.gates), 'security') && needs.security.result == 'skipped'))
       }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
-    timeout-minutes: 90
+    # Maven Central can take over half an hour per deployment, so publishing needs more than 90 minutes.
+    timeout-minutes: 180
     environment: release
     permissions:
       contents: write

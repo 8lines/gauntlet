@@ -112,7 +112,7 @@ test("publication runs only for release-set tags with bounded permissions", () =
     if (jobName !== "publish") assert.equal(job.permissions?.["id-token"], undefined, `${jobName} OIDC token`);
     const skills = jobName === "skills";
     assert.equal(job["runs-on"], skills ? "${{ matrix.os }}" : LINUX_RUNNER, `${jobName} runner`);
-    assert.equal(Number.isInteger(job["timeout-minutes"]) && job["timeout-minutes"] > 0 && job["timeout-minutes"] <= 90, true, `${jobName} timeout`);
+    assert.equal(Number.isInteger(job["timeout-minutes"]) && job["timeout-minutes"] > 0 && job["timeout-minutes"] <= (jobName === "publish" ? 180 : 90), true, `${jobName} timeout`);
     const checkouts = job.steps.filter(({ uses }) => typeof uses === "string" && /^[^@]+\/checkout@/u.test(uses));
     assert.equal(checkouts.length, 1, `${jobName} single checkout`);
     assert.match(checkouts[0].uses, skills ? /^actions\/checkout@[0-9a-f]{40}$/u : BLACKSMITH_CHECKOUT, `${jobName} checkout action`);

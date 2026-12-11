@@ -14,7 +14,7 @@ Gauntlet then adds one explicit target with a matching environment identity.
 | PHP 8.3+ without a framework transport | `8lines/gauntlet-php-core` at `0.2.0` | [PHP Core](../../packages/php/core/README.md) |
 | Symfony 7.4 on PHP 8.3+, or Symfony 8.x on PHP 8.4+ | PHP Core and `8lines/gauntlet-symfony-bundle` at `0.2.0` | [Symfony bundle](../../packages/php/symfony-bundle/README.md) |
 | Java 21 | `dev.8lines.gauntlet:core:0.3.0` | [Java SDK](../../packages/java/README.md) |
-| Spring Boot on Java 21 | Core and `dev.8lines.gauntlet:spring-boot-starter:0.3.0` | [Spring starter](../../packages/java/spring-boot-starter/README.md) |
+| Spring Boot on Java 21 | Core and `dev.8lines.gauntlet:spring-boot-starter:0.3.1` | [Spring starter](../../packages/java/spring-boot-starter/README.md) |
 
 npm, Composer and Java packages are public on npmjs.org, Packagist and Maven
 Central.
