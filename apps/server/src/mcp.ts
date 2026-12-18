@@ -161,6 +161,11 @@ function createServer(dependencies: McpDependencies): McpServer {
     inputSchema: z.strictObject(run), annotations: mutation,
   }, guard(async ({ targetId, runId }) => clientResult(await services().runs.cancel(targetId, runId))));
 
+  server.registerTool("gauntlet_list_schedules", {
+    description: "List the operator-configured operation schedules with their cron expression, time zone, target, operation, next fire time and the result of the last fire. Read-only: schedules are changed only in the server configuration.",
+    inputSchema: z.strictObject({}), annotations: readOnly,
+  }, guard(async () => result({ schedules: services().schedules.list() })));
+
   server.registerTool("gauntlet_query_data_source", {
     description: "Query a declared data source for allowed field values. Supply dependencies as JSON-pointer keys from the operation definition; use nextCursor for pagination.",
     inputSchema: z.strictObject({ ...target, dataSourceId: id, request: z.strictObject({

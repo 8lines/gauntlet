@@ -12,6 +12,7 @@ import type { GauntletStore } from "./gauntlet-store.js";
 import type { ManifestService, TargetSnapshot } from "./manifest-service.js";
 import { ACCESS_DENIED_PROBLEM } from "./problem-response.js";
 import type { RunHistory, RunHistoryFilter } from "./run-history.js";
+import type { Scheduler } from "./scheduler.js";
 import { RUN_NOT_FOUND, STALE_REVISION, type RunProxyService } from "./run-proxy-service.js";
 import { safeManifestProjection } from "./safe-problem.js";
 
@@ -21,6 +22,7 @@ export interface AccessServices {
   readonly runs: RunProxyService;
   readonly dataSources: DataSourceService;
   readonly history: Pick<RunHistory, "list">;
+  readonly schedules: Pick<Scheduler, "list">;
 }
 
 export type ServicesFor = (principal: Principal) => AccessServices;
@@ -60,7 +62,7 @@ function scopedSnapshot(scope: AccessScope, snapshot: TargetSnapshot): TargetSna
 }
 
 function scopedServices(services: AccessServices, store: Pick<GauntletStore, "getRun">, scope: AccessScope): AccessServices {
-  const { runs, dataSources, history } = services;
+  const { runs, dataSources, history, schedules } = services;
 
   /** The run's operation ID when the run is known and in scope, otherwise the Problem to answer. */
   const runOperation = (targetId: string, runId: string): { readonly operationId: string } | { readonly problem: Problem } => {
@@ -152,6 +154,9 @@ function scopedServices(services: AccessServices, store: Pick<GauntletStore, "ge
         const runs = page.runs.filter(({ targetId, operationId }) => operationInScope(scope, targetId, operationId));
         return Object.freeze({ ...page, runs: Object.freeze(runs) });
       },
+    }),
+    schedules: Object.freeze({
+      list: () => Object.freeze(schedules.list().filter(({ targetId, operationId }) => operationInScope(scope, targetId, operationId))),
     }),
   });
 }

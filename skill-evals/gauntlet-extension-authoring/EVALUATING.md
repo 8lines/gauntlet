@@ -108,3 +108,4 @@ passes; never rewrite individual reviews to make a scenario aggregate uniform.
 - 2026-12-05: The live verification reference keeps the go-ahead rule next to its subject. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: Bind the lockfile after overriding cross-spawn to 7.1.2 for its new advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-05: Bind the Next.js example after updating Next.js to 16.4.6 for its moderate advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-18: The Helm README documents the new config.schedules passthrough. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.

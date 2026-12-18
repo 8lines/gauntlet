@@ -50,6 +50,20 @@ async function setup(t: TestContext,
   return { app, fake, client, call, address };
 }
 
+test("MCP lists configured schedules read-only and without their input", async (t) => {
+  const { client, call, fake } = await setup(t, undefined, {
+    schedules: [{ id: "nightly", cron: "0 3 * * *", targetId: fakeTarget.id, operationId: "op", input: { token: "sentinel" } }],
+  });
+  const tool = (await client.listTools()).tools.find(({ name }) => name === "gauntlet_list_schedules");
+  assert.equal(tool?.annotations?.readOnlyHint, true);
+  const listed = await call("list_schedules");
+  assert.equal(listed.error, false);
+  assert.equal(listed.data.schedules[0].id, "nightly");
+  assert.match(listed.data.schedules[0].nextFireAt, /T03:00:00\.000Z$/);
+  assert.equal(JSON.stringify(listed).includes("sentinel"), false);
+  assert.equal(fake.calls.length, 0);
+});
+
 const operationArgs = { targetId: fakeTarget.id, operationId: createHappyOperation().id };
 const runArgs = { targetId: fakeTarget.id, runId: "run-1" };
 
@@ -57,7 +71,7 @@ for (const mode of ["legacy", "auto"] as const) {
   test(`MCP ${mode} client discovers tools and executes, polls and cancels through shared services`, async (t) => {
     const { app, client, call, fake } = await setup(t, undefined, {}, mode);
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 10);
+    assert.equal(tools.tools.length, 11);
     assert.equal(fake.calls.length, 0, "listing tools must not probe applications");
     assert.equal(tools.tools.find(({ name }) => name === "gauntlet_create_run")?.annotations?.destructiveHint, true);
     const targets = await call("list_targets");

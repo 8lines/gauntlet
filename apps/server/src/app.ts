@@ -36,6 +36,7 @@ import {
   type RunHistoryRetention,
 } from "./run-history.js";
 import { createRunProxyService } from "./run-proxy-service.js";
+import { createScheduler, validateSchedules } from "./scheduler.js";
 import { createSqlitePinStore } from "./sqlite-pin-store.js";
 import { createStaticTargetProvider } from "./static-target-provider.js";
 import { createTargetRegistry } from "./target-registry.js";
@@ -58,6 +59,8 @@ export const DASHBOARD_CONTENT_SECURITY_POLICY = contentSecurityPolicy(DASHBOARD
 export interface CreateAppOptions {
   readonly environment: EnvironmentDescriptor;
   readonly targets: unknown;
+  /** Operator schedules, the configuration file's `schedules`; omitted ⇒ none. */
+  readonly schedules?: unknown;
   readonly fetch?: AdapterClientOptions["fetch"];
   readonly clock?: () => Date;
   readonly supportedProfiles?: readonly ProfileId[];
@@ -126,6 +129,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
   }
   const targetProvider = createStaticTargetProvider(options.targets);
   const registry = createTargetRegistry([targetProvider]);
+  const schedules = validateSchedules(options.schedules ?? [], new Set(targetProvider.targets().map(({ id }) => id)));
   const store = createInMemoryGauntletStore();
   const client = createAdapterClient({
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
@@ -212,7 +216,9 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     configureProblemResponses(app, dashboard === undefined ? {} : { spaFallback: (_request, reply) => dashboard.sendIndex(reply) });
     registerAuth(app, { ...auth, clock, basePath });
     const dataSources = createDataSourceService(client, manifests);
-    const services = createAccessControl({ dataSources, manifests, runs, history }, store);
+    const scheduler = createScheduler({ schedules, runs });
+    app.addHook("onClose", async () => scheduler.stop());
+    const services = createAccessControl({ dataSources, manifests, runs, history, schedules: scheduler }, store);
     registerRoutes(app, { services, maxUploadBytes });
     registerPinRoutes(app, { pins: createSqlitePinStore(database), registry, clock });
     registerMcp(app, { services, maxUploadBytes }, mcp);

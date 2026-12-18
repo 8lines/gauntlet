@@ -101,6 +101,7 @@ requests and unknown tool names use SDK protocol errors.
 | `gauntlet_resolve_data_source` | Resolve existing values to current labels and metadata. |
 | `gauntlet_create_upload` | Turn canonical padded base64 bytes into an adapter-owned file reference. |
 | `gauntlet_create_session_launch` | Create a short-lived single-use URL for a browser-launch artifact, without opening it. |
+| `gauntlet_list_schedules` | List operator-configured schedules with their next fire time and last result. Read-only; schedules change only in the configuration file. |
 
 The tool list is stable even if an adapter is offline. Optional capabilities
 are checked when called and fail with `unsupported-capability` when unavailable.

@@ -7,7 +7,7 @@
     },
     {
       "path": "deploy/helm/README.md",
-      "sha256": "b58588ece47b1a72900c5d4fabb1578c53c20723527d2bb8a5203fe2a0352b9c"
+      "sha256": "767c58e686d6d4b201de8e8bb276ab6e2dc165f9d0a8630301849e298429b8aa"
     },
     {
       "path": "docs/releases/rollback.md",

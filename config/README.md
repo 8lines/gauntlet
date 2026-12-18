@@ -53,7 +53,8 @@ This is the same semantic document as
 [`fixtures/config.valid.json`](fixtures/config.valid.json).
 
 The root requires `version`, `instance`, and `targets` and also accepts the
-optional `basePath`, `widget`, `auth`, and `notifications` objects described below; `version`
+optional `basePath`, `widget`, `auth`, and `notifications` objects and the
+`schedules` list described below; `version`
 must be `1`. Objects are closed, so an unknown root, instance, target, or
 environment field fails startup. There must be at least one target and target `id` values
 must be unique. Each target must declare an `expectedEnvironment`. Gauntlet
@@ -184,6 +185,67 @@ for `format: json`, its signing secret (`secretEnv`); the file never holds
 either value. `publicUrl` is the origin of the run links and defaults to
 `auth.publicUrl`. See [run notifications](../docs/reference/webhooks.md) for
 every field, the payload and signature verification.
+
+## Schedules
+
+The optional top-level `schedules` list runs operations on a cron schedule,
+for example to reset demo data every night:
+
+```yaml
+schedules:
+  - id: nightly-reset
+    cron: "0 3 * * *"
+    timezone: Europe/Warsaw
+    targetId: billing
+    operationId: reset-demo-data
+    input: { scope: demo }
+    acknowledgeImpact: destructive
+  - id: weekly-clock
+    cron: "0 6 * * 1"
+    targetId: billing
+    operationId: advance-test-clock
+    input: { days: 7 }
+    dryRun: false
+    enabled: true
+```
+
+`id` is a unique protocol ID, `targetId` must name a configured target, and
+`operationId` is the operation to run. `cron` is a five-field expression
+(minute, hour, day of month, month, day of week; `@daily` and similar
+nicknames work) evaluated in `timezone`, an IANA time zone that defaults to
+`UTC`. `input` defaults to `{}`, `dryRun` to `false`, and `enabled` to `true`.
+At most 128 schedules are allowed. An invalid expression or time zone, an
+unknown key, or an unknown target fails startup. Schedules are changed only
+in this file; there is no API to create or edit them.
+
+At each fire Gauntlet reads the current operation definition and refuses to
+start a run, with a `GAUNTLET_SCHEDULE` process warning, when:
+
+- the operation is missing or unavailable, or the target is offline or reports
+  an unexpected environment (the same checks as for the dashboard apply);
+- the operation requires confirmation and `acknowledgeImpact` is not exactly
+  its current `impact` (`read`, `write` or `destructive`). Setting it records
+  the operator's standing confirmation; a later change of the operation's
+  impact stops the schedule until the file is updated;
+- `dryRun` is set and the operation does not support dry runs;
+- `input` no longer matches the operation's input schema. Stored input can
+  hold neither secret fields nor file references, so an operation that needs
+  either cannot be scheduled.
+
+Gauntlet does not start a fire while the previous fire of the same schedule
+is still starting its run, or while that run is still `queued` or `running`;
+such a fire is skipped with a warning. The operation's own `concurrency`
+policy still applies on the target. When the operation accepts an idempotency
+key, each fire sends `gauntlet-schedule:<id>:<fire time>`, so a retry or a
+second Gauntlet process evaluating the same schedule maps to the same run on
+an adapter with a shared run store. Operations with `idempotency: none` get
+no key, and then every Gauntlet process with the schedule starts its own
+run: keep schedules on a single Gauntlet replica (the Helm chart runs one).
+Fires missed while Gauntlet is stopped are not caught up, and the last result
+is kept in memory only. Scheduled runs carry the actor `gauntlet-scheduler`.
+`GET /api/v1/schedules` and the MCP tool `gauntlet_list_schedules` show each
+schedule's next fire time and last result, never its input; see the
+[control-plane API](../docs/reference/control-plane-api.md#schedules).
 
 ## File selection and parsing
 

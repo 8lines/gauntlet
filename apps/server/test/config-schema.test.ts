@@ -76,6 +76,26 @@ test("the v1 schema rejects production, unknown fields, and empty targets", asyn
   }
 });
 
+test("the v1 schema accepts closed operation schedules", async () => {
+  const schema = JSON.parse(await readFile(schemaUrl, "utf8")) as object;
+  const validate = new Ajv2020({ allErrors: true, strict: true, validateFormats: false }).compile(schema);
+  const base = await document("config.valid.json") as Record<string, unknown>;
+  const schedule = {
+    id: "nightly-reset", cron: "0 3 * * *", timezone: "Europe/Warsaw", targetId: "billing",
+    operationId: "reset-demo-data", input: { scope: "demo" }, dryRun: false, enabled: true, acknowledgeImpact: "destructive",
+  };
+  assert.equal(validate({ ...base, schedules: [schedule] }), true, JSON.stringify(validate.errors));
+  assert.equal(validate({ ...base, schedules: [] }), true);
+  for (const invalid of [
+    { ...schedule, secret: "x" },
+    { ...schedule, acknowledgeImpact: "all" },
+    { ...schedule, input: [] },
+    { id: "nightly-reset", cron: "0 3 * * *", targetId: "billing" },
+  ]) {
+    assert.equal(validate({ ...base, schedules: [invalid] }), false, JSON.stringify(invalid));
+  }
+});
+
 test("the v1 schema accepts the widget switch and exact target origins only", async () => {
   const schema = JSON.parse(await readFile(schemaUrl, "utf8")) as object;
   const validate = new Ajv2020({ allErrors: true, strict: true, validateFormats: false }).compile(schema);

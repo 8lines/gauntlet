@@ -139,6 +139,24 @@ test("widget configuration defaults to disabled and is frozen when present", asy
   assert.deepEqual(enabled.targets[0]?.widget, { origins: ["https://billing.dev.example"] });
 });
 
+test("schedules default to none and are validated against the configured targets", async () => {
+  const load = (document: unknown) => loadServerConfiguration(
+    { GAUNTLET_CONFIG_FILE: "/config.json" },
+    async () => jsonBytes(document),
+  );
+  assert.deepEqual((await load(validDocument())).schedules, []);
+  const schedule = { id: "nightly", cron: "0 3 * * *", timezone: "Europe/Warsaw", targetId: "billing", operationId: "reset-demo-data" };
+  const loaded = await load({ ...validDocument(), schedules: [schedule] });
+  assert.deepEqual(loaded.schedules, [{ ...schedule, input: {}, dryRun: false, enabled: true }]);
+  assert.equal(Object.isFrozen(loaded.schedules[0]), true);
+  for (const schedules of [[{ ...schedule, targetId: "portal" }], [{ ...schedule, cron: "every night" }], {}]) {
+    await assert.rejects(load({ ...validDocument(), schedules }), (error: unknown) => {
+      assert.equal((error as GauntletConfigurationError).code, "invalid-document");
+      return true;
+    });
+  }
+});
+
 test("basePath defaults to the root and accepts only a canonical path prefix", async () => {
   const load = (document: unknown) => loadServerConfiguration(
     { GAUNTLET_CONFIG_FILE: "/config.json" },
@@ -217,6 +235,7 @@ test("loads the standalone Compose example through the bounded configuration pat
         tags: ["symfony"],
       },
     ],
+    schedules: [],
   });
   assert.equal(Object.isFrozen(configuration), true);
   assert.equal(Object.isFrozen(configuration.targets), true);
@@ -258,6 +277,7 @@ test("loads the isolated Compose smoke configuration with two exact targets", as
         expectedEnvironment: { name: "compose-smoke", kind: "test" },
       },
     ],
+    schedules: [],
   });
   assert.equal(Object.isFrozen(configuration), true);
   assert.equal(Object.isFrozen(configuration.targets), true);

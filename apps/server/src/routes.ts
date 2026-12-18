@@ -99,6 +99,9 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     }
   });
 
+  app.get("/api/v1/schedules", async (request, reply) =>
+    reply.code(200).send({ schedules: servicesFor(request).schedules.list() }));
+
   app.get("/api/v1/targets/:targetId/operations/:operationId", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "operationId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);

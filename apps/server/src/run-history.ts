@@ -2,7 +2,7 @@ import { isProtocolId, type OperationImpact, type Run, type RunState } from "@8l
 import type { Database } from "./database.js";
 
 /** How a run reached the control plane. */
-export type RunSource = "dashboard" | "mcp" | "api-token";
+export type RunSource = "dashboard" | "mcp" | "api-token" | "scheduler";
 
 export const RUN_STATES: readonly RunState[] = Object.freeze([
   "queued", "running", "succeeded", "failed", "partial", "cancelled", "timed_out", "expired",

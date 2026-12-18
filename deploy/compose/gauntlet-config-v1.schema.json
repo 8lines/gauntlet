@@ -22,6 +22,11 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/target" }
+    },
+    "schedules": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/schedule" }
     }
   },
   "additionalProperties": false,
@@ -219,6 +224,22 @@
           "uniqueItems": true
         },
         "widget": { "$ref": "#/$defs/targetWidget" }
+      },
+      "additionalProperties": false
+    },
+    "schedule": {
+      "type": "object",
+      "required": ["id", "cron", "targetId", "operationId"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "cron": { "type": "string", "minLength": 9, "maxLength": 256 },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "targetId": { "$ref": "#/$defs/id" },
+        "operationId": { "$ref": "#/$defs/id" },
+        "input": { "type": "object" },
+        "dryRun": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "acknowledgeImpact": { "enum": ["read", "write", "destructive"] }
       },
       "additionalProperties": false
     }
