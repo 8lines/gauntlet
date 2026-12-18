@@ -186,8 +186,11 @@ In Compose, set it in `.env`. In Helm, add it to `extraEnv`.
   `extraEnv` values or in the configuration file.
 - Pin the image by digest (`ghcr.io/8lines/gauntlet:<version>@sha256:...`).
   The Compose check warns about tags without a digest.
-- `./gauntlet config` masks the signing secret. Do not paste `.env` into
-  tickets or chat.
+- `./gauntlet config` masks the signing secret and the webhook URLs and
+  secrets. Do not paste `.env` into tickets or chat.
+- Keep webhook URLs and signing secrets in the environment (`urlEnv`,
+  `secretEnv`), never in the configuration file, and use `https` URLs. See
+  [run notifications](../reference/webhooks.md).
 
 ## Application developers
 
@@ -227,8 +230,9 @@ Each heading below is an id reported by the preflight check.
 
 The server would refuse to start: the configuration cannot be read or fails
 validation, an environment looks like production, the listen address is
-malformed, password mode has no `GAUNTLET_AUTH_SECRET`, or
-`GAUNTLET_ALLOWED_HOSTS` is malformed. Fix the reported problem; never rename a
+malformed, password mode has no `GAUNTLET_AUTH_SECRET`,
+`GAUNTLET_ALLOWED_HOSTS` is malformed, or a webhook's URL or secret variable is
+missing or invalid. Fix the reported problem; never rename a
 production environment to get past it.
 
 #### `environment-name-ambiguous`
@@ -290,5 +294,12 @@ adapter to an internal listener or service address.
 Reported only with `--probe`. An adapter route answered on a target's public
 URL. Deny `/_gauntlet/v1` and its encoded and duplicate-slash variants on every
 public ingress of that application, then run the check again.
+
+#### `webhook-plaintext`
+
+A [run notification](../reference/webhooks.md) webhook uses `http` on a host
+that is neither loopback, a private address, a single-label name, nor a
+`.internal` or `.local` name, so its URL, which is often a credential, and the
+run details cross the network unencrypted. Use the receiver's `https` URL.
 
 [Documentation index](../README.md)

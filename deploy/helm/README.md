@@ -181,6 +181,14 @@ These values are optional and default to the behaviour of earlier charts.
 - `envFrom` (default `[]`) imports every key of a Secret (`secretRef`) or
   ConfigMap (`configMapRef`), with an optional `prefix`. Variables set through
   `env`, including the chart's own, take precedence over `envFrom`.
+- Run notifications are configured under `config.notifications`, which names
+  the variables holding each webhook URL and secret. Supply them with
+  `extraEnv` entries that use `secretKeyRef`, or with `envFrom`, for example
+  `{name: GAUNTLET_WEBHOOK_QA_CHAT_URL, valueFrom: {secretKeyRef: {name:
+  gauntlet-webhooks, key: qa-chat-url}}}`. With `networkPolicy.enabled`, egress
+  rules select in-cluster peers only, so an external receiver such as Slack is
+  blocked; post to an in-cluster relay instead. See
+  [run notifications](../../docs/reference/webhooks.md).
 
 For example, these additions to the environment values serve Gauntlet with
 password sign-in behind a shared host's Ingress at `https://qa.example/tester`:
