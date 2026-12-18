@@ -441,6 +441,26 @@ supported OCI chart. Helm does not adopt the old objects; preserve the current
 image and configuration, render the exact chart, and schedule downtime for the
 single-replica `Recreate` transition.
 
+## Prometheus metrics
+
+Set `metrics.enabled: true` to serve `GET /metrics` on container port
+`metrics.port` (default `9464`, never `8080`), exposed by a separate ClusterIP
+Service named `<release>-metrics`. The main Service and the ingress never carry
+it, and the port has no authentication.
+
+- `metrics.scrapeAnnotations: true` adds the `prometheus.io/scrape`, `port`
+  and `path` Pod annotations.
+- `metrics.serviceMonitor.enabled: true` renders a Prometheus Operator
+  `ServiceMonitor` (it needs the `monitoring.coreos.com/v1` CRDs), scraped every
+  `metrics.serviceMonitor.interval` (default `30s`), with the extra
+  `metrics.serviceMonitor.labels` your Prometheus selects on.
+- `metrics.networkPolicyPeers` takes the same peer shape as
+  `networkPolicy.ingressPeers`.
+
+With `networkPolicy.enabled`, only `metrics.networkPolicyPeers` reach the
+metrics port; `networkPolicy.ingressPeers` still reach only port `8080`. See
+[metrics](../../apps/server/README.md#metrics) for the metric names.
+
 ## MCP access for AI clients
 
 Set `mcp.enabled: true` in the environment values file and upgrade the release

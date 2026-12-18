@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AccessServices, ServicesFor } from "./access.js";
+import type { ServerMetrics } from "./metrics.js";
 import { ANONYMOUS, principalActor, principalStorage, requestPrincipal } from "./auth/principal.js";
 import { RUN_HISTORY_PAGE_LIMIT, RUN_STATES, type RunHistory } from "./run-history.js";
 import type { RunProxyService } from "./run-proxy-service.js";
@@ -27,6 +28,7 @@ interface McpDependencies {
   /** The shared services as the calling principal may use them. */
   readonly services: ServicesFor;
   readonly maxUploadBytes: number;
+  readonly metrics?: ServerMetrics;
 }
 
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
@@ -65,15 +67,6 @@ function clientResult<T>(response: ClientResult<T>): CallToolResult {
   return response.ok ? result(response.value) : problemResult(response.problem);
 }
 
-function guard<T>(callback: (args: T) => Promise<CallToolResult>) {
-  return async (args: T): Promise<CallToolResult> => {
-    try {
-      return await callback(args);
-    } catch {
-      return problemResult(INTERNAL_ERROR_PROBLEM);
-    }
-  };
-}
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const mutation = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
@@ -81,6 +74,16 @@ const mutation = { readOnlyHint: false, destructiveHint: true, idempotentHint: f
 function createServer(dependencies: McpDependencies): McpServer {
   const caller = () => principalStorage.getStore() ?? ANONYMOUS;
   const services = (): AccessServices => dependencies.services(caller());
+  const guard = <T>(tool: string, callback: (args: T) => Promise<CallToolResult>) => async (args: T): Promise<CallToolResult> => {
+    let outcome: CallToolResult;
+    try {
+      outcome = await callback(args);
+    } catch {
+      outcome = problemResult(INTERNAL_ERROR_PROBLEM);
+    }
+    dependencies.metrics?.mcpToolCall(tool, outcome.isError === true ? "error" : "ok");
+    return outcome;
+  };
   const server = new McpServer({ name: "gauntlet", version }, {
     instructions: "Operate only explicitly configured non-production application capabilities. "
       + "First list targets, then get the operation definition and follow its input schema, execution policy and input-handling rules. "
@@ -94,7 +97,7 @@ function createServer(dependencies: McpDependencies): McpServer {
   server.registerTool("gauntlet_list_targets", {
     description: "Discover configured applications, their health, environments, features, operation summaries, data sources and capabilities. Only online targets are usable; other manifests may be last-known snapshots. Pass subjectType to list only operations placed on that page subject.",
     inputSchema: z.strictObject({ subjectType: id.optional() }), annotations: readOnly,
-  }, guard(async ({ subjectType }) => {
+  }, guard("gauntlet_list_targets", async ({ subjectType }) => {
     const targets = await services().manifests.listTargets();
     return result({ targets: subjectType === undefined ? targets : targets.map((target) => target.manifest === undefined ? target : {
       ...target,
@@ -109,7 +112,7 @@ function createServer(dependencies: McpDependencies): McpServer {
   server.registerTool("gauntlet_get_operation", {
     description: "Read the current operation definition: input/output schemas, presets, data-source bindings, secret/file rules, revision, impact, confirmation, dry-run and idempotency policy. Read before invoking.",
     inputSchema: z.strictObject(operation), annotations: readOnly,
-  }, guard(async ({ targetId, operationId }) => {
+  }, guard("gauntlet_get_operation", async ({ targetId, operationId }) => {
     const resolved = await services().runs.resolveOperation(targetId, operationId);
     return resolved.ok ? result(resolved.definition) : problemResult(resolved.problem);
   }));
@@ -125,7 +128,7 @@ function createServer(dependencies: McpDependencies): McpServer {
       confirmation: z.strictObject({ operationId: id, operationRevision: revision, impact, extensions: object.optional() }).optional(),
       extensions: object.optional(),
     }) }), annotations: mutation,
-  }, guard(async ({ targetId, operationId, request }) => clientResult(await services().runs.create(
+  }, guard("gauntlet_create_run", async ({ targetId, operationId, request }) => clientResult(await services().runs.create(
     targetId,
     operationId,
     request,
@@ -136,7 +139,7 @@ function createServer(dependencies: McpDependencies): McpServer {
   server.registerTool("gauntlet_get_run", {
     description: "Poll a run known to this Gauntlet process, including runs created through the dashboard. Returns state, progress, output, sanitized Problems, artifacts and follow-up actions. Run projections are lost on server restart; gauntlet_list_runs keeps a summary.",
     inputSchema: z.strictObject(run), annotations: readOnly,
-  }, guard(async ({ targetId, runId }) => clientResult(await services().runs.get(targetId, runId))));
+  }, guard("gauntlet_get_run", async ({ targetId, runId }) => clientResult(await services().runs.get(targetId, runId))));
 
   server.registerTool("gauntlet_list_runs", {
     description: "List recent runs created through this Gauntlet, newest first, from the run history: who ran which operation revision, impact, dry-run, source, input field names (never values), last observed state and problem type. Filter by target, operation, state or principal; pass nextCursor as cursor for the next page. Use gauntlet_get_run for a run's output.",
@@ -148,7 +151,7 @@ function createServer(dependencies: McpDependencies): McpServer {
       cursor: z.string().regex(/^[1-9][0-9]{0,15}$/).optional(),
       limit: z.number().int().min(1).max(RUN_HISTORY_PAGE_LIMIT).optional(),
     }), annotations: readOnly,
-  }, guard(async (filter) => {
+  }, guard("gauntlet_list_runs", async (filter) => {
     try {
       return result(services().history.list(filter as Parameters<RunHistory["list"]>[0]));
     } catch {
@@ -159,12 +162,12 @@ function createServer(dependencies: McpDependencies): McpServer {
   server.registerTool("gauntlet_cancel_run", {
     description: "Request cooperative cancellation of a known run. Requires the target's gauntlet-run-cancellation@1 capability and operation cancellation support. Inspect the returned state; cancellation does not undo side effects.",
     inputSchema: z.strictObject(run), annotations: mutation,
-  }, guard(async ({ targetId, runId }) => clientResult(await services().runs.cancel(targetId, runId))));
+  }, guard("gauntlet_cancel_run", async ({ targetId, runId }) => clientResult(await services().runs.cancel(targetId, runId))));
 
   server.registerTool("gauntlet_list_schedules", {
     description: "List the operator-configured operation schedules with their cron expression, time zone, target, operation, next fire time and the result of the last fire. Read-only: schedules are changed only in the server configuration.",
     inputSchema: z.strictObject({}), annotations: readOnly,
-  }, guard(async () => result({ schedules: services().schedules.list() })));
+  }, guard("gauntlet_list_schedules", async () => result({ schedules: services().schedules.list() })));
 
   server.registerTool("gauntlet_query_data_source", {
     description: "Query a declared data source for allowed field values. Supply dependencies as JSON-pointer keys from the operation definition; use nextCursor for pagination.",
@@ -172,21 +175,21 @@ function createServer(dependencies: McpDependencies): McpServer {
       search: z.string().optional(), cursor: z.string().optional(), limit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
       ...dataSourceContext,
     }) }), annotations: readOnly,
-  }, guard(async ({ targetId, dataSourceId, request }) => clientResult(await services().dataSources.query(targetId, dataSourceId, request))));
+  }, guard("gauntlet_query_data_source", async ({ targetId, dataSourceId, request }) => clientResult(await services().dataSources.query(targetId, dataSourceId, request))));
 
   server.registerTool("gauntlet_resolve_data_source", {
     description: "Resolve known data-source values to current labels and metadata. A null item means the value cannot be resolved.",
     inputSchema: z.strictObject({ ...target, dataSourceId: id, request: z.strictObject({
       values: z.array(z.string()), ...dataSourceContext,
     }) }), annotations: readOnly,
-  }, guard(async ({ targetId, dataSourceId, request }) => clientResult(await services().dataSources.resolve(targetId, dataSourceId, request))));
+  }, guard("gauntlet_resolve_data_source", async ({ targetId, dataSourceId, request }) => clientResult(await services().dataSources.resolve(targetId, dataSourceId, request))));
 
   server.registerTool("gauntlet_create_upload", {
     description: "Upload supplied file bytes to a target supporting gauntlet-uploads@1 and return a file reference for operation input. Accepts canonical padded base64, never a filesystem path or URL. Subject to the MCP JSON body limit and upload byte limit.",
     inputSchema: z.strictObject({ ...target, name: z.string().min(1), mediaType: z.string().min(1),
       base64: z.string().max(4 * Math.ceil(dependencies.maxUploadBytes / 3)),
     }), annotations: { ...mutation, destructiveHint: false },
-  }, guard(async ({ targetId, name, mediaType, base64 }) => {
+  }, guard("gauntlet_create_upload", async ({ targetId, name, mediaType, base64 }) => {
     const bytes = Buffer.from(base64, "base64");
     if (bytes.toString("base64") !== base64) return problemResult(INVALID_REQUEST_PROBLEM);
     if (bytes.length > dependencies.maxUploadBytes) return problemResult(PAYLOAD_TOO_LARGE_PROBLEM);
@@ -196,7 +199,7 @@ function createServer(dependencies: McpDependencies): McpServer {
   server.registerTool("gauntlet_create_session_launch", {
     description: "Create a short-lived, single-use launch URL for a browser-launch artifact of a known run. Requires gauntlet-session-launch@1 and a configured public origin. This can assume a test user's role: use only when requested. Returns the URL without opening a browser.",
     inputSchema: z.strictObject({ ...run, artifactId: id }), annotations: mutation,
-  }, guard(async ({ targetId, runId, artifactId }) => clientResult(await services().runs.createSessionLaunch(targetId, runId, artifactId))));
+  }, guard("gauntlet_create_session_launch", async ({ targetId, runId, artifactId }) => clientResult(await services().runs.createSessionLaunch(targetId, runId, artifactId))));
 
   return server;
 }

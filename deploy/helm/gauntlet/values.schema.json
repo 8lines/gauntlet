@@ -187,6 +187,51 @@
       },
       "additionalProperties": false
     },
+    "metrics": {
+      "type": "object",
+      "required": ["enabled", "port", "scrapeAnnotations", "serviceMonitor", "networkPolicyPeers"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "not": {
+            "const": 8080
+          }
+        },
+        "scrapeAnnotations": {
+          "type": "boolean"
+        },
+        "serviceMonitor": {
+          "type": "object",
+          "required": ["enabled", "interval", "labels"],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "interval": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,3}[smh]$"
+            },
+            "labels": {
+              "$ref": "#/definitions/podLabels"
+            }
+          },
+          "additionalProperties": false
+        },
+        "networkPolicyPeers": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/definitions/networkPolicyPeer"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "ingress": {
       "type": "object",
       "required": ["enabled", "className", "annotations", "hosts", "tls"],
@@ -1054,6 +1099,9 @@
                   "GAUNTLET_CONFIG_FILE",
                   "GAUNTLET_MCP_ENABLED",
                   "GAUNTLET_MCP_ALLOWED_ORIGINS_JSON",
+                  "GAUNTLET_METRICS_ENABLED",
+                  "GAUNTLET_METRICS_HOST",
+                  "GAUNTLET_METRICS_PORT",
                   "GAUNTLET_DATA_DIR",
                   "GAUNTLET_BASE_PATH",
                   "GAUNTLET_TARGETS_JSON",

@@ -16,8 +16,10 @@ spec:
   policyTypes:
     - Ingress
     - Egress
-  {{- if .Values.networkPolicy.ingressPeers }}
+  {{- $metricsPeers := and .Values.metrics.enabled .Values.metrics.networkPolicyPeers }}
+  {{- if or .Values.networkPolicy.ingressPeers $metricsPeers }}
   ingress:
+    {{- if .Values.networkPolicy.ingressPeers }}
     - from:
         {{- range .Values.networkPolicy.ingressPeers }}
         - namespaceSelector:
@@ -28,6 +30,19 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+    {{- end }}
+    {{- if $metricsPeers }}
+    - from:
+        {{- range .Values.metrics.networkPolicyPeers }}
+        - namespaceSelector:
+            {{- toYaml .namespaceSelector | nindent 12 }}
+          podSelector:
+            {{- toYaml .podSelector | nindent 12 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.metrics.port }}
+    {{- end }}
   {{- else }}
   ingress: []
   {{- end }}

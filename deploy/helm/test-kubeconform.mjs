@@ -134,6 +134,11 @@ test("every chart render set validates offline on every maintained Kubernetes li
       ],
       kinds: ["ConfigMap", "Deployment", "Service"],
     },
+    {
+      values: [stagingValues, "deploy/helm/examples/acme-network-policy-values.yaml"],
+      overrides: ["--set", "metrics.enabled=true", "--set", "metrics.scrapeAnnotations=true"],
+      kinds: ["ConfigMap", "Deployment", "NetworkPolicy", "Service", "Service"],
+    },
   ];
 
   for (const kubeVersion of maintainedKubernetesVersions) {
@@ -151,7 +156,7 @@ test("every chart render set validates offline on every maintained Kubernetes li
         [...chartSet.kinds].sort(),
       );
       assert.equal(output.resources.every(({ filename }) => filename === "stdin"), true);
-      assert.equal(output.resources.every(({ name }) => name === "gauntlet"), true);
+      assert.equal(output.resources.every(({ name }) => name === "gauntlet" || name === "gauntlet-metrics"), true);
       assert.equal(output.resources.every(({ status }) => status === "statusValid"), true);
     }
   }

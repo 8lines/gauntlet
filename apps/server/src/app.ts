@@ -20,6 +20,7 @@ import { createDataSourceService } from "./data-source-service.js";
 import { openDatabase } from "./database.js";
 import { registerMcp, validateMcpOptions, type McpOptions } from "./mcp.js";
 import { createRunNotifier, type NotificationOptions, type RunNotifier, type RunNotifierTiming } from "./notifications.js";
+import type { ServerMetrics } from "./metrics.js";
 import { createInMemoryGauntletStore } from "./in-memory-gauntlet-store.js";
 import { createManifestService } from "./manifest-service.js";
 import {
@@ -98,6 +99,8 @@ export interface CreateAppOptions {
   readonly notifications?: NotificationOptions;
   /** Overrides webhook delivery and fallback-read timing; for tests. */
   readonly notificationTiming?: RunNotifierTiming;
+  /** Records Prometheus metrics, served on their own listener (`metrics.listen`) and closed with the app. */
+  readonly metrics?: ServerMetrics;
 }
 
 export interface AuthOptions {
@@ -177,7 +180,9 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       history,
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       ...(notifier === undefined ? {} : { onProjection: notifier.observe }),
+      ...(options.metrics === undefined ? {} : { metrics: options.metrics }),
     });
+    options.metrics?.setTargetSource(() => manifests.listTargets());
     const app = Fastify({
       logger: false,
       exposeHeadRoutes: false,
@@ -202,9 +207,11 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       ...(mcp.allowedOrigins === undefined ? {} : { mcpAllowedOrigins: mcp.allowedOrigins }),
     });
     routing.install(app);
+    options.metrics?.instrument(app);
     app.addHook("onClose", async () => {
       notifier?.close();
       if (database.isOpen) database.close();
+      await options.metrics?.close();
     });
     app.addContentTypeParser(
       /^multipart\/form-data(?:\s*;|$)/i,
@@ -221,7 +228,11 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     const services = createAccessControl({ dataSources, manifests, runs, history, schedules: scheduler }, store);
     registerRoutes(app, { services, maxUploadBytes });
     registerPinRoutes(app, { pins: createSqlitePinStore(database), registry, clock });
-    registerMcp(app, { services, maxUploadBytes }, mcp);
+    registerMcp(app, {
+      services,
+      maxUploadBytes,
+      ...(options.metrics === undefined ? {} : { metrics: options.metrics }),
+    }, mcp);
     await app.ready();
     return app;
   } catch (error) {

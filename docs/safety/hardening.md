@@ -182,6 +182,24 @@ In Compose, set it in `.env`. In Helm, add it to `extraEnv`.
   `dryRunSupported`, and do not give an agent access to an instance it should
   not change.
 
+### Metrics
+
+Prometheus metrics are off by default. `GAUNTLET_METRICS_ENABLED=true` serves
+`/metrics` on its own listener (`GAUNTLET_METRICS_PORT`, default `9464`), never
+on the dashboard port, and that listener has no authentication even when
+`auth.mode` is `password`. Metrics name targets, operations and routes, not
+users, runs or credentials.
+
+- Never publish the metrics port, route it through an ingress, or put it
+  behind a public load balancer. Let only the Prometheus scraper reach it.
+- In Compose, scrape `gauntlet:9464` from a Prometheus container on the
+  `gauntlet` network; the distribution does not publish the port.
+- In Kubernetes, the chart puts the port on a separate `<release>-metrics`
+  Service. With `networkPolicy.enabled`, list the scraper in
+  `metrics.networkPolicyPeers`; nothing else is admitted to the port.
+- Set `GAUNTLET_METRICS_HOST=127.0.0.1` when the scraper runs on the same host
+  outside a container.
+
 ### Secrets and supply chain
 
 - Keep `GAUNTLET_AUTH_SECRET` in `.env` (mode `0600`, which `./gauntlet init`
@@ -285,6 +303,14 @@ warning). List exact `https` origins only.
 Authentication is off and `GAUNTLET_ALLOWED_HOSTS` is not set, so a
 DNS-rebinding page in a tester's browser can reach the API. Set
 [allowed hosts](#allowed-hosts), and enable authentication.
+
+#### `metrics-listener-unauthenticated`
+
+Metrics are enabled on a listener that is not bound to loopback, so anything
+that reaches its port can read them without signing in. This is information
+for a private address or a wildcard bind, and a warning for a public address.
+Keep the port reachable only by the Prometheus scraper, as described under
+[metrics](#metrics).
 
 #### `adapter-public-address`
 

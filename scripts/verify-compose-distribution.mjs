@@ -150,6 +150,7 @@ assert.deepEqual(service.environment, {
   GAUNTLET_WEBHOOK_1_SECRET: "",
   GAUNTLET_WEBHOOK_2_URL: "",
   GAUNTLET_WEBHOOK_2_SECRET: "",
+  GAUNTLET_METRICS_ENABLED: "false",
 });
 
 assert.equal(service.ports.length, 1);
@@ -238,6 +239,7 @@ assert.deepEqual(environmentKeys, [
   "GAUNTLET_WEBHOOK_1_SECRET",
   "GAUNTLET_WEBHOOK_2_URL",
   "GAUNTLET_WEBHOOK_2_SECRET",
+  "GAUNTLET_METRICS_ENABLED",
 ]);
 
 const buildModel = renderComposeModel([composeFile, buildOverrideFile]);
@@ -266,3 +268,8 @@ const enabledMcpModel = renderComposeModel([composeFile], {
 });
 assert.equal(enabledMcpModel.services["gauntlet"].environment.GAUNTLET_MCP_ENABLED, "true");
 assert.equal(enabledMcpModel.services["gauntlet"].environment.GAUNTLET_MCP_ALLOWED_ORIGINS_JSON, '["https://ai.internal.example"]');
+
+// Metrics are scraped over a shared Docker network; the metrics port is never published.
+const enabledMetricsModel = renderComposeModel([composeFile], { GAUNTLET_METRICS_ENABLED: "true" });
+assert.equal(enabledMetricsModel.services["gauntlet"].environment.GAUNTLET_METRICS_ENABLED, "true");
+assert.equal(enabledMetricsModel.services["gauntlet"].ports.length, 1);

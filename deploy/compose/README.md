@@ -225,4 +225,14 @@ private dashboard origin with path `/mcp`. The optional
 without Origin headers work with that default. Keep the existing private bind.
 See [MCP setup, tools and limits](../../docs/mcp.md).
 
+## Prometheus metrics
+
+Set `GAUNTLET_METRICS_ENABLED=true` in the installed `.env` and run
+`./gauntlet up -d --wait`. Gauntlet then serves `GET /metrics` on container
+port `9464`, which the distribution does not publish to the host. Attach a
+trusted Prometheus container to the external `gauntlet` network and scrape
+`http://gauntlet:9464/metrics`. The metrics port has no authentication, so
+never publish it. See [metrics](../../apps/server/README.md#metrics) for the
+metric names and the [hardening guide](../../docs/safety/hardening.md#metrics).
+
 [Documentation index](../../docs/README.md)

@@ -15,6 +15,7 @@ export type CheckId =
   | "mcp-token-unscoped"
   | "mcp-origin-wildcard"
   | "allowed-hosts-unset"
+  | "metrics-listener-unauthenticated"
   | "adapter-public-address"
   | "adapter-on-public-origin"
   | "adapter-reachable-publicly"
@@ -54,6 +55,8 @@ export type ProbeFetch = (input: string, init?: RequestInit) => Promise<Response
 export interface PreflightInput {
   readonly configuration: ServerConfiguration;
   readonly options: CreateAppOptions;
+  /** The internal metrics listener, when `GAUNTLET_METRICS_ENABLED` is true. */
+  readonly metrics?: { readonly host: string; readonly port: number };
 }
 
 export interface PreflightDependencies {
@@ -228,6 +231,14 @@ export function webhookChecks(input: PreflightInput): PreflightCheck[] {
       `Webhook ${id} posts run notifications over plain HTTP to ${url.host}, so its URL and payloads cross the network unencrypted.`));
 }
 
+export function metricsChecks(input: PreflightInput): PreflightCheck[] {
+  const host = input.metrics?.host;
+  if (host === undefined || host === "localhost" || host === "::1" || host.startsWith("127.")) return [];
+  const message = `The metrics listener on ${host}:${input.metrics!.port} has no authentication; `
+    + "expose that port only to the Prometheus scraper, never through a public ingress or load balancer.";
+  return [check("metrics-listener-unauthenticated", isPublicAddress(host) ? "warning" : "info", message)];
+}
+
 async function addressChecks(target: StaticTargetConfig, dependencies: PreflightDependencies): Promise<PreflightCheck[]> {
   const url = new URL(target.adapterUrl);
   const host = bareHostname(url);
@@ -334,6 +345,7 @@ export async function runPreflightChecks(input: PreflightInput, dependencies: Pr
     ...mcpChecks(input),
     ...allowedHostsChecks(input),
     ...webhookChecks(input),
+    ...metricsChecks(input),
     ...await targetChecks(input, dependencies),
   ];
   return sortChecks(checks);

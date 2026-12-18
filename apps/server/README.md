@@ -51,6 +51,9 @@ stderr; configuration errors use bounded, code-only diagnostics.
 | `GAUNTLET_AUTH_SECRET` | unset | Signing secret for sessions and tokens, hex or base64url, at least 32 bytes. Required when `auth.mode` in the v1 configuration is not `none`, otherwise ignored. Generate one with `node dist/auth-cli.js generate-secret`; rotating it signs everyone out. |
 | `GAUNTLET_BASE_PATH` | unset | URL path prefix every route is served under, such as `/tester`; overrides the configuration's `basePath` when set to a non-empty value. An invalid value fails startup. Unset or empty uses `basePath` from the configuration, whose default `""` serves at the root. See [base path](#base-path). |
 | `GAUNTLET_ALLOWED_HOSTS` | unset | Comma-separated host names, IP addresses (IPv6 in brackets) or `host:port` entries, matched case-insensitively, that a request's `Host` header must match; an entry without a port matches any port. Loopback names (`localhost`, `127.0.0.1`, `[::1]`) and the host of `auth.publicUrl` are always allowed. Any other Host receives `421` with the `host-not-allowed` problem, except `/health` and `/ready`, which stay open for probes. Protects against DNS rebinding. A malformed entry, an empty entry or a wildcard fails startup. Unset or blank accepts any Host. |
+| `GAUNTLET_METRICS_ENABLED` | `false` | Exact `true` serves Prometheus metrics at `GET /metrics` on a separate listener; invalid boolean strings fail startup. See [metrics](#metrics). |
+| `GAUNTLET_METRICS_HOST` | `GAUNTLET_HOST` | Metrics listener host. Read only when metrics are enabled. |
+| `GAUNTLET_METRICS_PORT` | `9464` | Integer metrics listener port from 1 through 65535, different from `GAUNTLET_PORT`. Read only when metrics are enabled; a port in use fails startup. |
 | `GAUNTLET_DATA_DIR` | unset | Existing, writable directory for Gauntlet's SQLite database, `gauntlet.sqlite`, which stores pinned operations and the [run history](../../docs/reference/control-plane-api.md#run-history). A missing or read-only directory fails startup. Unset keeps the database in memory: pins and run history are lost on restart and startup emits a `GAUNTLET_DATA_EPHEMERAL` warning. |
 | `GAUNTLET_RUN_HISTORY_MAX_RUNS` | `10000` | Positive integer: the run history keeps at most this many of the newest runs; older records are deleted when a run is recorded. An invalid value fails startup. |
 | `GAUNTLET_RUN_HISTORY_MAX_AGE_DAYS` | `90` | Positive integer: run history records older than this many days are no longer listed and are deleted when the next run is recorded. An invalid value fails startup. |
@@ -155,8 +158,41 @@ It exits `0` without errors, `1` with at least one error (or warning with
 refuse (reported as `config-invalid`). Secret values are never printed. The
 checks are `config-invalid`, `environment-name-ambiguous`, `auth-disabled`,
 `auth-secret-weak`, `auth-public-url-plaintext`, `mcp-without-auth`,
-`mcp-token-unscoped`, `mcp-origin-wildcard`, `allowed-hosts-unset`, `adapter-public-address`,
+`mcp-token-unscoped`, `mcp-origin-wildcard`, `allowed-hosts-unset`, `metrics-listener-unauthenticated`,
+`adapter-public-address`,
 `adapter-on-public-origin` and, with `--probe`, `adapter-reachable-publicly`.
+
+## Metrics
+
+With `GAUNTLET_METRICS_ENABLED=true`, Gauntlet opens a second listener on
+`GAUNTLET_METRICS_HOST:GAUNTLET_METRICS_PORT` (default port `9464`) that
+answers only `GET /metrics`, in the Prometheus text exposition format 0.0.4.
+The dashboard listener never serves `/metrics`, and the base path does not
+apply to it. The metrics listener has no authentication, whatever `auth.mode`
+says: keep its port off every ingress and load balancer, and let only the
+Prometheus scraper reach it. See the
+[hardening guide](../../docs/safety/hardening.md#metrics).
+
+| Metric | Type | Labels |
+| --- | --- | --- |
+| `gauntlet_runs_created_total` | counter | `target`, `operation` |
+| `gauntlet_runs_completed_total` | counter | `target`, `operation`, `state` (terminal run state) |
+| `gauntlet_run_duration_seconds` | histogram | `target`, `operation`; from the run's `createdAt` to `completedAt` |
+| `gauntlet_runs_in_flight` | gauge | `target`; runs last seen `queued` or `running` |
+| `gauntlet_target_state` | gauge | `target`, `state` (`online`, `degraded`, `incompatible`, `offline`, `unknown`); `1` for the current state |
+| `gauntlet_http_requests_total` | counter | `route` (the route template, or `unmatched`), `status` |
+| `gauntlet_mcp_tool_calls_total` | counter | `tool`, `outcome` (`ok` or `error`) |
+| `gauntlet_login_failures_total` | counter | `reason` (`invalid_credentials` or `rate_limited`) |
+
+Labels hold only configured target IDs, operation IDs from the adapter's
+manifest, route templates and fixed values; never run IDs, principals or raw
+paths. Each metric keeps at most 1000 label combinations and drops new ones
+past that. Run metrics count what this Gauntlet process observed: a run that
+nobody polls after creation stays in flight, and counters restart with the
+process. Every scrape reads target state like the dashboard does, so an
+adapter is asked for its health and manifest at most once per scrape and
+5 second window, and a scrape waits for an unreachable adapter's 10 second
+timeout.
 
 ## Liveness and readiness
 

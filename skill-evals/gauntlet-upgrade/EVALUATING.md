@@ -87,3 +87,4 @@ passes; never rewrite individual reviews to make a scenario aggregate uniform.
 - 2026-11-28: Security hardening changed the bound SDK, deployment and skill sources. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-18: The Compose and Helm READMEs document run notification webhooks. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-18: The Helm README documents the new config.schedules passthrough. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-18: The Compose and Helm READMEs document the Prometheus metrics listener. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
