@@ -73,8 +73,12 @@ carrying a static API token
 ([authentication](deployment/authentication.md#api-tokens)). Browser sign-in
 for MCP clients (OAuth) is not available yet. MCP inherits the same verified
 private access boundary as REST and the dashboard; it must not be exposed on
-the public internet. Every connected client can operate the configured targets
-within the existing protocol policies. The adapter still owns application
+the public internet. A client can operate the configured targets within the
+existing protocol policies and its token's
+[scope](deployment/authentication.md#token-scopes): give each AI client a
+token limited to the targets, operations and highest impact it needs, or a
+read-only one. Outside the scope, `gauntlet_list_targets` leaves targets and
+operations out, and the other tools return an `access-denied` Problem. The adapter still owns application
 authorization and domain validation. An acknowledgement and the MCP tool
 annotations do not prove human approval.
 

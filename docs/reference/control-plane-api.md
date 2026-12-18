@@ -70,6 +70,28 @@ Internal exception details, upstream credentials and raw response bodies are
 not included. Unknown routes return 404 and unsupported methods on known
 routes return 405 with an `Allow` header.
 
+### Access denied
+
+An API token with a [scope](../deployment/authentication.md#token-scopes)
+sees only the targets and operations its scope allows: `GET /api/v1/targets`
+leaves other targets out and removes other operations from each manifest,
+whose `manifestRevision` is recomputed for the filtered document. Operations
+above the token's `maxImpact` stay listed, because operation summaries carry
+no impact. `GET /api/v1/runs` and `gauntlet_list_runs` leave out runs of
+other targets and operations, so a page can hold fewer entries than its limit
+while `nextCursor` still continues. Every other request outside the scope, and every change made with a
+read-only token, returns before any adapter is called:
+
+```json
+{ "type": "urn:gauntlet:problem:access-denied", "title": "Access denied", "status": 403 }
+```
+
+The type is stable; clients should not retry the request with the same token.
+The MCP tools return the same Problem as a tool error. A scoped token asking
+for a run Gauntlet does not know receives `run-not-found`, as before. When a
+`maxImpact` scope checks a create request, its `operationRevision` must be the
+current definition's, otherwise `stale-operation-revision` is returned.
+
 The run-event route requires `gauntlet-run-sse@1`. It accepts an optional
 `Last-Event-ID`, emits validated `run.updated` snapshots and closes its upstream
 stream when the downstream client disconnects. Cancellation requires

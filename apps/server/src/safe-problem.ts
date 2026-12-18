@@ -36,6 +36,7 @@ const SAFE_VALIDATION_KEYWORDS = new Set([
 ]);
 
 const TITLES: Readonly<Record<string, string>> = Object.freeze({
+  "urn:gauntlet:problem:access-denied": "Access denied",
   "urn:gauntlet:problem:adapter-disabled": "Adapter unavailable",
   "urn:gauntlet:problem:adapter-invalid-response": "Invalid adapter response",
   "urn:gauntlet:problem:adapter-protocol-incompatible": "Incompatible adapter protocol",

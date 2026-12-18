@@ -113,6 +113,20 @@ test("authentication off warns, and --strict turns warnings into exit 1", async 
   assert.deepEqual(blank.ids, ["warning:auth-disabled", "warning:allowed-hosts-unset"]);
 });
 
+test("MCP with a full-access API token is reported as information that --strict accepts", async () => {
+  const tokenHash = `sha256$${"A".repeat(43)}`;
+  const withTokens = (tokens: unknown[]) => secure({ auth: { ...passwordMode().auth, tokens } });
+  const mcp = { GAUNTLET_MCP_ENABLED: "true" };
+  const unscoped = await report(["--strict"], { document: withTokens([{ name: "ci-agent", hash: tokenHash }]), environment: mcp });
+  assert.deepEqual(unscoped.ids, ["info:mcp-token-unscoped"]);
+  assert.match(unscoped.checks[0]!.message, /ci-agent/);
+  assert.equal(unscoped.code, 0);
+  const scoped = await report([], { document: withTokens([{ name: "ci-agent", hash: tokenHash, scope: { readOnly: true } }]), environment: mcp });
+  assert.deepEqual(scoped.ids, []);
+  const mcpOff = await report([], { document: withTokens([{ name: "ci-agent", hash: tokenHash }]) });
+  assert.deepEqual(mcpOff.ids, []);
+});
+
 test("MCP without authentication and loose MCP origins are reported", async () => {
   const enabled = await report([], { document: document(), environment: { GAUNTLET_MCP_ENABLED: "true", GAUNTLET_ALLOWED_HOSTS: "g.test" } });
   assert.deepEqual(enabled.ids, ["warning:auth-disabled", "warning:mcp-without-auth"]);

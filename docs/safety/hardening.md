@@ -175,9 +175,12 @@ In Compose, set it in `.env`. In Helm, add it to `extraEnv`.
   and give each AI client its own API token.
 - Leave `GAUNTLET_MCP_ALLOWED_ORIGINS_JSON` at `[]` unless a browser-based
   client needs it, and then list exact `https` origins only.
-- An AI client can run every operation a person can. Review which operations
-  have `confirmation` and `dryRunSupported`, and do not give an agent access
-  to an instance it should not change.
+- An AI client with an unscoped token can run every operation a person can.
+  Give its token a [scope](../deployment/authentication.md#token-scopes)
+  limited to the targets, operations and highest impact it needs, or a
+  read-only one. Review which operations have `confirmation` and
+  `dryRunSupported`, and do not give an agent access to an instance it should
+  not change.
 
 ### Secrets and supply chain
 
@@ -259,6 +262,13 @@ Serve Gauntlet over `https` and update `auth.publicUrl`.
 MCP is enabled while authentication is off, so any MCP client that reaches
 Gauntlet can run operations. Enable password authentication and give each
 client an API token.
+
+#### `mcp-token-unscoped`
+
+Information: MCP is enabled and at least one API token has no `scope`, so an
+AI client holding it can run every operation. Give the tokens of MCP clients a
+[scope](../deployment/authentication.md#token-scopes). This never fails
+`--strict`, because full access is the default for tokens.
 
 #### `mcp-origin-wildcard`
 

@@ -70,6 +70,12 @@ export const CROSS_SITE_REQUEST_PROBLEM: Problem = Object.freeze({
   title: "Cross-site request rejected",
   status: 403,
 });
+/** The caller is authenticated, but its API token's scope does not cover the request. */
+export const ACCESS_DENIED_PROBLEM: Problem = Object.freeze({
+  type: "urn:gauntlet:problem:access-denied",
+  title: "Access denied",
+  status: 403,
+});
 export const HOST_NOT_ALLOWED_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:host-not-allowed",
   title: "Host not allowed",

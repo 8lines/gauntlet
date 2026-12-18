@@ -155,7 +155,7 @@ It exits `0` without errors, `1` with at least one error (or warning with
 refuse (reported as `config-invalid`). Secret values are never printed. The
 checks are `config-invalid`, `environment-name-ambiguous`, `auth-disabled`,
 `auth-secret-weak`, `auth-public-url-plaintext`, `mcp-without-auth`,
-`mcp-origin-wildcard`, `allowed-hosts-unset`, `adapter-public-address`,
+`mcp-token-unscoped`, `mcp-origin-wildcard`, `allowed-hosts-unset`, `adapter-public-address`,
 `adapter-on-public-origin` and, with `--probe`, `adapter-reachable-publicly`.
 
 ## Liveness and readiness

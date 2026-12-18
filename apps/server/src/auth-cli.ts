@@ -4,15 +4,62 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createApiToken } from "./auth/api-tokens.js";
 import { hashPassword } from "./auth/passwords.js";
+import { isOperationImpact, isScopeGlob } from "./auth/scope.js";
 
 const EX_USAGE = 64;
 
-const USAGE = `Usage: node dist/auth-cli.js hash-password | create-token <name> | generate-secret
+const USAGE = `Usage: node dist/auth-cli.js hash-password | create-token <name> [scope options] | generate-secret
 
   hash-password     Read a password from stdin and print its hash for auth.password.
   create-token      Print a new API token once, and its entry for auth.tokens.
   generate-secret   Print a new value for GAUNTLET_AUTH_SECRET.
+
+Scope options for create-token (without any, the token has full access):
+  --target <glob>        Allow targets matching the glob; repeat for more. * matches any characters.
+  --operation <glob>     Allow operations matching the glob; repeat for more.
+  --max-impact <impact>  Allow runs up to read, write or destructive impact.
+  --read-only            Allow the catalog and run status only.
 `;
+
+interface ScopeOptions {
+  targets?: string[];
+  operations?: string[];
+  maxImpact?: string;
+  readOnly?: true;
+}
+
+/** The scope the options describe, an empty object for none, or undefined when they are invalid. */
+function scopeOptions(argv: readonly string[]): ScopeOptions | undefined {
+  const scope: ScopeOptions = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const option = argv[index];
+    const value = argv[index + 1];
+    if (option === "--read-only" && scope.readOnly === undefined) {
+      scope.readOnly = true;
+    } else if ((option === "--target" || option === "--operation") && isScopeGlob(value)) {
+      const key = option === "--target" ? "targets" : "operations";
+      scope[key] = [...new Set([...scope[key] ?? [], value])];
+      index += 1;
+    } else if (option === "--max-impact" && isOperationImpact(value) && scope.maxImpact === undefined) {
+      scope.maxImpact = value;
+      index += 1;
+    } else {
+      return undefined;
+    }
+  }
+  return scope;
+}
+
+/** YAML lines for the scope; JSON strings are valid YAML and quote globs that start with "*". */
+function scopeYaml(scope: ScopeOptions): string {
+  const lines = [
+    scope.targets === undefined ? undefined : `targets: [${scope.targets.map((glob) => JSON.stringify(glob)).join(", ")}]`,
+    scope.operations === undefined ? undefined : `operations: [${scope.operations.map((glob) => JSON.stringify(glob)).join(", ")}]`,
+    scope.maxImpact === undefined ? undefined : `maxImpact: ${scope.maxImpact}`,
+    scope.readOnly === undefined ? undefined : "readOnly: true",
+  ].filter((line) => line !== undefined);
+  return lines.length === 0 ? "" : `    scope:\n${lines.map((line) => `      ${line}\n`).join("")}`;
+}
 
 export interface AuthCliIo {
   readonly readStdin: () => Promise<string>;
@@ -31,9 +78,10 @@ export async function runAuthCli(argv: readonly string[], io: AuthCliIo): Promis
     io.stdout(`${await hashPassword(password)}\n`);
     return 0;
   }
-  if (command === "create-token" && rest.length === 1 && isProtocolId(rest[0])) {
+  const scope = command === "create-token" ? scopeOptions(rest.slice(1)) : undefined;
+  if (command === "create-token" && isProtocolId(rest[0]) && scope !== undefined) {
     const { token, hash } = createApiToken();
-    io.stdout(`token: ${token}\n\nAdd to auth.tokens:\n  - name: ${rest[0]}\n    hash: "${hash}"\n`);
+    io.stdout(`token: ${token}\n\nAdd to auth.tokens:\n  - name: ${rest[0]}\n    hash: "${hash}"\n${scopeYaml(scope)}`);
     return 0;
   }
   if (command === "generate-secret" && rest.length === 0) {

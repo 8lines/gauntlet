@@ -12,6 +12,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
+import { createAccessControl } from "./access.js";
 import { AUTH_DISABLED, type AuthConfiguration } from "./auth/config.js";
 import { registerAuth } from "./auth/index.js";
 import { basePathRouting, injectBasePath, parseBasePath } from "./base-path.js";
@@ -194,9 +195,10 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     configureProblemResponses(app, dashboard === undefined ? {} : { spaFallback: (_request, reply) => dashboard.sendIndex(reply) });
     registerAuth(app, { ...auth, clock, basePath });
     const dataSources = createDataSourceService(client, manifests);
-    registerRoutes(app, { dataSources, manifests, runs, history, maxUploadBytes });
+    const services = createAccessControl({ dataSources, manifests, runs, history }, store);
+    registerRoutes(app, { services, maxUploadBytes });
     registerPinRoutes(app, { pins: createSqlitePinStore(database), registry, clock });
-    registerMcp(app, { dataSources, manifests, runs, history, maxUploadBytes }, mcp);
+    registerMcp(app, { services, maxUploadBytes }, mcp);
     await app.ready();
     return app;
   } catch (error) {
