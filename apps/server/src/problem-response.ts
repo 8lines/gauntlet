@@ -90,6 +90,11 @@ export const PINS_UNAVAILABLE_PROBLEM: Problem = Object.freeze({
   title: "Pinned operations are unavailable",
   status: 500,
 });
+export const RUN_HISTORY_UNAVAILABLE_PROBLEM: Problem = Object.freeze({
+  type: "urn:gauntlet:problem:run-history-unavailable",
+  title: "Run history is unavailable",
+  status: 500,
+});
 export const INTERNAL_ERROR_PROBLEM: Problem = Object.freeze({
   type: "urn:gauntlet:problem:internal-error",
   title: "Internal server error",
@@ -102,6 +107,7 @@ const knownRoutes: ReadonlyArray<{ readonly pattern: RegExp; readonly methods: R
   { pattern: /^\/api\/v1\/auth\/session$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/v1\/auth\/(?:login|logout)$/, methods: new Set(["POST"]) },
   { pattern: /^\/api\/v1\/targets$/, methods: new Set(["GET"]) },
+  { pattern: /^\/api\/v1\/runs$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/v1\/targets\/([^/]+)\/operations\/([^/]+)$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/v1\/targets\/([^/]+)\/operations\/([^/]+)\/runs$/, methods: new Set(["POST"]) },
   { pattern: /^\/api\/v1\/targets\/([^/]+)\/uploads$/, methods: new Set(["POST"]) },

@@ -56,6 +56,7 @@ const TITLES: Readonly<Record<string, string>> = Object.freeze({
   "urn:gauntlet:problem:pins-unavailable": "Pinned operations are unavailable",
   "urn:gauntlet:problem:request-timeout": "Request timeout",
   "urn:gauntlet:problem:route-not-found": "Route not found",
+  "urn:gauntlet:problem:run-history-unavailable": "Run history is unavailable",
   "urn:gauntlet:problem:run-not-found": "Run not found",
   "urn:gauntlet:problem:session-launch-unavailable": "Session launch unavailable",
   "urn:gauntlet:problem:stale-operation-revision": "Stale operation revision",

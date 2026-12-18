@@ -24,6 +24,29 @@ export const MIGRATIONS: readonly Migration[] = Object.freeze([
   PRIMARY KEY (principal_id, target_id, operation_id)
 ) WITHOUT ROWID;`,
   }),
+  Object.freeze({
+    version: 2,
+    // AUTOINCREMENT: a pruned seq is never reused, so list cursors stay stable.
+    sql: `CREATE TABLE run_history (
+  seq                INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_id          TEXT NOT NULL,
+  run_id             TEXT NOT NULL,
+  operation_id       TEXT NOT NULL,
+  operation_revision TEXT NOT NULL,
+  impact             TEXT NOT NULL,
+  dry_run            INTEGER NOT NULL,
+  principal_id       TEXT NOT NULL,
+  principal_name     TEXT,
+  source             TEXT NOT NULL,
+  input_fields       TEXT NOT NULL,
+  state              TEXT NOT NULL,
+  created_at         TEXT NOT NULL,
+  terminal_at        TEXT,
+  problem_type       TEXT,
+  UNIQUE (target_id, run_id)
+);
+CREATE INDEX run_history_created_at ON run_history (created_at);`,
+  }),
 ]);
 
 export interface OpenDatabaseOptions {

@@ -15,15 +15,18 @@ import {
   INVALID_PATH_PROBLEM,
   INVALID_REQUEST_PROBLEM,
   PAYLOAD_TOO_LARGE_PROBLEM,
+  RUN_HISTORY_UNAVAILABLE_PROBLEM,
   sendProblem,
 } from "./problem-response.js";
 import { principalActor, requestPrincipal } from "./auth/principal.js";
+import { parseRunHistoryQuery, type RunHistory } from "./run-history.js";
 import type { RunProxyService } from "./run-proxy-service.js";
 
 export interface RouteDependencies {
   readonly dataSources: DataSourceService;
   readonly manifests: ManifestService;
   readonly runs: RunProxyService;
+  readonly history: RunHistory;
   readonly maxUploadBytes: number;
 }
 
@@ -87,6 +90,16 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     return reply.code(200).send({ targets });
   });
 
+  app.get("/api/v1/runs", async (request, reply) => {
+    const query = parseRunHistoryQuery(request.query);
+    if (!query.ok) return sendProblem(reply, INVALID_REQUEST_PROBLEM);
+    try {
+      return reply.code(200).send(dependencies.history.list(query.filter));
+    } catch {
+      return sendProblem(reply, RUN_HISTORY_UNAVAILABLE_PROBLEM);
+    }
+  });
+
   app.get("/api/v1/targets/:targetId/operations/:operationId", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "operationId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
@@ -99,7 +112,14 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     const ids = pathIds(request, ["targetId", "operationId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const [targetId, operationId] = ids as readonly [string, string];
-    const result = await dependencies.runs.create(targetId, operationId, request.body, principalActor(requestPrincipal(request)));
+    const principal = requestPrincipal(request);
+    const result = await dependencies.runs.create(
+      targetId,
+      operationId,
+      request.body,
+      principalActor(principal),
+      principal.kind === "token" ? "api-token" : "dashboard",
+    );
     if (!result.ok) return sendProblem(reply, result.problem);
     const status = result.value.state === "queued" || result.value.state === "running" ? 202 : 201;
     return reply.code(status).send(result.value);

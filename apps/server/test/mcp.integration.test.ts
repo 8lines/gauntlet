@@ -57,7 +57,7 @@ for (const mode of ["legacy", "auto"] as const) {
   test(`MCP ${mode} client discovers tools and executes, polls and cancels through shared services`, async (t) => {
     const { app, client, call, fake } = await setup(t, undefined, {}, mode);
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 9);
+    assert.equal(tools.tools.length, 10);
     assert.equal(fake.calls.length, 0, "listing tools must not probe applications");
     assert.equal(tools.tools.find(({ name }) => name === "gauntlet_create_run")?.annotations?.destructiveHint, true);
     const targets = await call("list_targets");
@@ -75,6 +75,14 @@ for (const mode of ["legacy", "auto"] as const) {
     const cancelled = await call("cancel_run", runArgs);
     assert.equal(cancelled.error, false);
     assert.equal(cancelled.data.state, "cancelled");
+    const history = await call("list_runs", { targetId: fakeTarget.id, state: "cancelled" });
+    assert.equal(history.error, false);
+    assert.equal(history.data.runs.length, 1);
+    assert.equal(history.data.runs[0].source, "mcp");
+    assert.deepEqual(history.data.runs[0].principal, { id: "anonymous" });
+    assert.equal(history.data.runs[0].problemType, "urn:gauntlet:problem:run-cancelled");
+    assert.equal(JSON.stringify(history).includes("write-only-secret"), false);
+    assert.equal((await client.callTool({ name: "gauntlet_list_runs", arguments: { limit: 101 } })).isError, true);
   });
 }
 
@@ -83,6 +91,7 @@ test("MCP reads runs created by the dashboard, queries data sources, uploads and
   const response = await app.inject({ method: "POST", url: `/api/v1/targets/acme/operations/${operationArgs.operationId}/runs`, payload: validCreateRunRequest });
   assert.equal(response.statusCode, 202);
   assert.equal((await call("get_run", runArgs)).data.id, "run-1");
+  assert.equal((await call("list_runs")).data.runs[0].source, "dashboard");
   const query = await call("query_data_source", { targetId: "acme", dataSourceId: "application-catalog", request: { search: "abc", limit: 10 } });
   assert.equal(query.error, false);
   assert.ok(Array.isArray(query.data.items));
