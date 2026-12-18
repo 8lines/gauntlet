@@ -20,8 +20,9 @@ Static API tokens (`auth.tokens`) work in password mode for callers without a
 browser, such as CI jobs, scripts and MCP clients. Their runs record
 `token:<name>`.
 
-Every signed-in principal can use every target and operation. Gauntlet has no
-roles; keep authorization and domain rules in the application.
+People who sign in can use every target and operation. An API token can be
+limited with a [scope](#token-scopes); without one it has the same full access.
+Gauntlet has no roles; keep authorization and domain rules in the application.
 
 ## Turn it on
 
@@ -87,6 +88,49 @@ revoke one. MCP clients that support custom headers use the same header:
 ```
 
 Signing in to MCP through the browser (OAuth) is not available yet.
+
+### Token scopes
+
+A token's optional `scope` limits what it can do. Give one to every token an
+AI client uses over MCP, and to CI tokens that need only part of Gauntlet:
+
+```sh
+node dist/auth-cli.js create-token mcp-agent --target 'shop-*' --operation 'seed-*' --max-impact write
+```
+
+prints the entry with its scope:
+
+```yaml
+tokens:
+  - name: mcp-agent
+    hash: "sha256$..."
+    scope:
+      targets: ["shop-*"]
+      operations: ["seed-*", "reset-cache"]
+      maxImpact: write
+      readOnly: false
+```
+
+| Key | Default when omitted | Effect |
+| --- | --- | --- |
+| `targets` | every target | Target IDs or globs the token may use. Other targets are left out of the target list and refused. |
+| `operations` | every operation | Operation IDs or globs, on any allowed target. Other operations are removed from each manifest in the target list, and their definitions and runs are refused. |
+| `maxImpact` | any impact | `read`, `write` or `destructive`: the highest operation impact the token may run, cancel or launch a session for. Definitions of higher-impact operations stay readable, so a client can see why a run is refused. |
+| `readOnly` | `false` | `true` allows the target list, operation definitions, runs and run events only. Creating or cancelling runs, uploads, data-source queries and session launches are refused. |
+
+In a glob, `*` matches any characters, including none; every other character
+must be a protocol ID character (letters, digits, `.`, `_`, `:` and `-`). A
+scope must name at least one key, and a list at least one glob. An unknown key,
+an empty list or an unknown impact makes the configuration invalid, so a typo
+never widens access. A token without `scope` keeps full access.
+
+A refused request returns `403` with the Problem type
+`urn:gauntlet:problem:access-denied`, over REST and as an MCP tool error alike
+(see the [control-plane API](../reference/control-plane-api.md#access-denied)).
+Data sources are scoped by target only. Pins belong to each token and follow
+its target scope. Changing a scope takes effect when Gauntlet restarts with
+the new configuration. Impact is the level the application declares for each
+operation, so a scope is as accurate as those declarations.
 
 ## Sessions
 

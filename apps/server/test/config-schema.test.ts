@@ -114,6 +114,12 @@ test("the v1 schema accepts password authentication and rejects unknown modes", 
       password: { users: [{ username: "anna", hash }] },
       tokens: [{ name: "ci-nightly", hash: tokenHash }],
     },
+    {
+      mode: "password",
+      publicUrl: "http://localhost:8080",
+      password: { shared: { hash } },
+      tokens: [{ name: "mcp-agent", hash: tokenHash, scope: { targets: ["shop-*"], operations: ["seed-*"], maxImpact: "write", readOnly: true } }],
+    },
   ];
   for (const auth of accepted) assert.equal(validate({ ...base, auth }), true, JSON.stringify(validate.errors));
   const rejected = [
@@ -125,6 +131,8 @@ test("the v1 schema accepts password authentication and rejects unknown modes", 
     { mode: "password", publicUrl: "https://gauntlet.qa.internal", password: { shared: { hash: "plain" } } },
     { mode: "password", publicUrl: "https://gauntlet.qa.internal", sessionTtl: "12s", password: { shared: { hash } } },
     { mode: "password", publicUrl: "https://gauntlet.qa.internal", password: { shared: { hash } }, tokens: [{ name: "ci", hash: "secret" }] },
+    ...[{}, { roles: ["admin"] }, { targets: [] }, { operations: ["seed users"] }, { maxImpact: "admin" }, { readOnly: "yes" }].map((scope) => (
+      { mode: "password", publicUrl: "https://gauntlet.qa.internal", password: { shared: { hash } }, tokens: [{ name: "ci", hash: tokenHash, scope }] })),
   ];
   for (const auth of rejected) assert.equal(validate({ ...base, auth }), false, JSON.stringify(auth));
 });

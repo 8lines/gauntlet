@@ -46,7 +46,7 @@ const OPERATION_NOT_FOUND: Problem = Object.freeze({
   title: "Operation not found",
   status: 404,
 });
-const RUN_NOT_FOUND: Problem = Object.freeze({
+export const RUN_NOT_FOUND: Problem = Object.freeze({
   type: "urn:gauntlet:problem:run-not-found",
   title: "Run not found",
   status: 404,
@@ -61,7 +61,7 @@ const VALIDATION_FAILED: Problem = Object.freeze({
   title: "Request validation failed",
   status: 422,
 });
-const STALE_REVISION: Problem = Object.freeze({
+export const STALE_REVISION: Problem = Object.freeze({
   type: "urn:gauntlet:problem:stale-operation-revision",
   title: "Stale operation revision",
   status: 409,

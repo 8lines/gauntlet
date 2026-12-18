@@ -1,11 +1,18 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { FastifyRequest } from "fastify";
+import type { AccessScope } from "./scope.js";
 
 export type Principal =
   | { readonly kind: "anonymous" }
   | { readonly kind: "shared"; readonly id: "shared"; readonly displayName: "Shared password" }
   | { readonly kind: "user"; readonly id: `user:${string}`; readonly displayName: string }
-  | { readonly kind: "token"; readonly id: `token:${string}`; readonly displayName: string };
+  | {
+      readonly kind: "token";
+      readonly id: `token:${string}`;
+      readonly displayName: string;
+      /** Absent for a token with full access. */
+      readonly scope?: AccessScope;
+    };
 
 export type AuthenticatedPrincipal = Exclude<Principal, { readonly kind: "anonymous" }>;
 

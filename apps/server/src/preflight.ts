@@ -12,6 +12,7 @@ export type CheckId =
   | "auth-secret-weak"
   | "auth-public-url-plaintext"
   | "mcp-without-auth"
+  | "mcp-token-unscoped"
   | "mcp-origin-wildcard"
   | "allowed-hosts-unset"
   | "adapter-public-address"
@@ -172,6 +173,13 @@ export function mcpChecks(input: PreflightInput): PreflightCheck[] {
   const checks: PreflightCheck[] = [];
   if (mcp.enabled && input.configuration.auth.mode === "none") {
     checks.push(check("mcp-without-auth", "warning", "The MCP endpoint is enabled while authentication is off."));
+  }
+  const auth = input.configuration.auth;
+  const unscoped = auth.mode === "password" ? [...auth.tokens.values()].filter(({ scope }) => scope === undefined) : [];
+  // Information only: full access stays the default for tokens, so this must not fail --strict runs.
+  if (mcp.enabled && unscoped.length > 0) {
+    checks.push(check("mcp-token-unscoped", "info",
+      `The MCP endpoint is enabled and API tokens with full access exist: ${unscoped.map(({ name }) => name).join(", ")}. Give the tokens of MCP clients a scope.`));
   }
   const plaintext = (mcp.allowedOrigins ?? []).filter((origin) => isPlaintextRemote(new URL(origin)));
   if (plaintext.length > 0) {

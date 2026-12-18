@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requestPrincipal } from "./auth/principal.js";
+import { principalScope, targetInScope } from "./auth/scope.js";
 import type { PinStore } from "./pin-store.js";
 import {
+  ACCESS_DENIED_PROBLEM,
   INVALID_PATH_PROBLEM,
   PIN_LIMIT_PROBLEM,
   PINS_UNAVAILABLE_PROBLEM,
@@ -35,6 +37,10 @@ export function registerPinRoutes(app: FastifyInstance, dependencies: PinRouteDe
     const ids = pathIds(request, keys);
     if (ids === undefined) {
       sendProblem(reply, INVALID_PATH_PROBLEM);
+      return undefined;
+    }
+    if (!targetInScope(principalScope(requestPrincipal(request)), ids[0])) {
+      sendProblem(reply, ACCESS_DENIED_PROBLEM);
       return undefined;
     }
     if (dependencies.registry.get(ids[0]!) === undefined) {

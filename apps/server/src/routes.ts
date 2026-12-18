@@ -9,8 +9,7 @@ import {
 } from "@8lines/gauntlet-protocol";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Readable } from "node:stream";
-import type { DataSourceService } from "./data-source-service.js";
-import type { ManifestService } from "./manifest-service.js";
+import type { AccessServices, ServicesFor } from "./access.js";
 import {
   INVALID_PATH_PROBLEM,
   INVALID_REQUEST_PROBLEM,
@@ -21,9 +20,8 @@ import { principalActor, requestPrincipal } from "./auth/principal.js";
 import type { RunProxyService } from "./run-proxy-service.js";
 
 export interface RouteDependencies {
-  readonly dataSources: DataSourceService;
-  readonly manifests: ManifestService;
-  readonly runs: RunProxyService;
+  /** The shared services as the calling principal may use them. */
+  readonly services: ServicesFor;
   readonly maxUploadBytes: number;
 }
 
@@ -79,11 +77,13 @@ function eventFrame(event: RunEvent): string {
 }
 
 export function registerRoutes(app: FastifyInstance, dependencies: RouteDependencies): void {
+  const servicesFor = (request: FastifyRequest): AccessServices => dependencies.services(requestPrincipal(request));
+
   app.get("/health", async (_request, reply) => reply.code(200).send({ status: "ok" }));
   app.get("/ready", async (_request, reply) => reply.code(200).send({ status: "ready" }));
 
-  app.get("/api/v1/targets", async (_request, reply) => {
-    const targets = await dependencies.manifests.listTargets();
+  app.get("/api/v1/targets", async (request, reply) => {
+    const targets = await servicesFor(request).manifests.listTargets();
     return reply.code(200).send({ targets });
   });
 
@@ -91,7 +91,7 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     const ids = pathIds(request, ["targetId", "operationId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const [targetId, operationId] = ids as readonly [string, string];
-    const result = await dependencies.runs.resolveOperation(targetId, operationId);
+    const result = await servicesFor(request).runs.resolveOperation(targetId, operationId);
     return result.ok ? reply.code(200).send(result.definition) : sendProblem(reply, result.problem);
   });
 
@@ -99,7 +99,7 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     const ids = pathIds(request, ["targetId", "operationId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const [targetId, operationId] = ids as readonly [string, string];
-    const result = await dependencies.runs.create(targetId, operationId, request.body, principalActor(requestPrincipal(request)));
+    const result = await servicesFor(request).runs.create(targetId, operationId, request.body, principalActor(requestPrincipal(request)));
     if (!result.ok) return sendProblem(reply, result.problem);
     const status = result.value.state === "queued" || result.value.state === "running" ? 202 : 201;
     return reply.code(status).send(result.value);
@@ -109,7 +109,7 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     const ids = pathIds(request, ["targetId", "runId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const [targetId, runId] = ids as readonly [string, string];
-    return sendResult(reply, await dependencies.runs.get(targetId, runId));
+    return sendResult(reply, await servicesFor(request).runs.get(targetId, runId));
   });
 
   app.post("/api/v1/targets/:targetId/uploads", async (request, reply) => {
@@ -117,14 +117,14 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const body = await uploadBody(request, dependencies.maxUploadBytes);
     if (!body.ok) return sendProblem(reply, body.problem);
-    return sendResult(reply, await dependencies.runs.createUpload(ids[0]!, body.file, body.name), 201);
+    return sendResult(reply, await servicesFor(request).runs.createUpload(ids[0]!, body.file, body.name), 201);
   });
 
   app.post("/api/v1/targets/:targetId/runs/:runId/cancel", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "runId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const [targetId, runId] = ids as readonly [string, string];
-    return sendResult(reply, await dependencies.runs.cancel(targetId, runId), 202);
+    return sendResult(reply, await servicesFor(request).runs.cancel(targetId, runId), 202);
   });
 
   app.get("/api/v1/targets/:targetId/runs/:runId/events", async (request, reply) => {
@@ -145,7 +145,7 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     reply.raw.once("close", close);
     let result: Awaited<ReturnType<RunProxyService["streamEvents"]>>;
     try {
-      result = await dependencies.runs.streamEvents(targetId, runId, cursor);
+      result = await servicesFor(request).runs.streamEvents(targetId, runId, cursor);
     } catch (error) {
       reply.raw.off("close", close);
       if (disconnected) return reply;
@@ -182,19 +182,19 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
   app.post("/api/v1/targets/:targetId/data-sources/:dataSourceId/query", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "dataSourceId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
-    return sendResult(reply, await dependencies.dataSources.query(ids[0]!, ids[1]!, request.body));
+    return sendResult(reply, await servicesFor(request).dataSources.query(ids[0]!, ids[1]!, request.body));
   });
 
   app.post("/api/v1/targets/:targetId/data-sources/:dataSourceId/resolve", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "dataSourceId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
-    return sendResult(reply, await dependencies.dataSources.resolve(ids[0]!, ids[1]!, request.body));
+    return sendResult(reply, await servicesFor(request).dataSources.resolve(ids[0]!, ids[1]!, request.body));
   });
 
   app.post("/api/v1/targets/:targetId/runs/:runId/artifacts/:artifactId/launch", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "runId", "artifactId"]);
     if (ids === undefined) return sendProblem(reply, INVALID_PATH_PROBLEM);
     const [targetId, runId, artifactId] = ids as readonly [string, string, string];
-    return sendResult(reply, await dependencies.runs.createSessionLaunch(targetId, runId, artifactId));
+    return sendResult(reply, await servicesFor(request).runs.createSessionLaunch(targetId, runId, artifactId));
   });
 }

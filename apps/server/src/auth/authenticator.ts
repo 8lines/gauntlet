@@ -86,10 +86,15 @@ export function createAuthenticator(configuration: PasswordAuthConfiguration, se
 
   function verifyBearer(token: string, now: Date): Authentication | undefined {
     if (isApiToken(token)) {
-      const name = configuration.tokens.get(hashApiToken(token));
-      return name === undefined
-        ? undefined
-        : { principal: Object.freeze({ kind: "token", id: `token:${name}`, displayName: name }), via: "bearer" };
+      const entry = configuration.tokens.get(hashApiToken(token));
+      if (entry === undefined) return undefined;
+      const principal: AuthenticatedPrincipal = Object.freeze({
+        kind: "token",
+        id: `token:${entry.name}`,
+        displayName: entry.name,
+        ...(entry.scope === undefined ? {} : { scope: entry.scope }),
+      });
+      return { principal, via: "bearer" };
     }
     return verifySession(token, "bearer", now);
   }

@@ -44,7 +44,7 @@ test("users mode and tokens parse", () => {
   if (configuration.mode !== "password" || configuration.password.kind !== "users") return assert.fail();
   assert.equal(configuration.sessionTtlSeconds, 1_800);
   assert.deepEqual([...configuration.password.users.keys()], ["anna", "ben"]);
-  assert.equal(configuration.tokens.get(tokenHash), "ci-nightly");
+  assert.deepEqual(configuration.tokens.get(tokenHash), { name: "ci-nightly" });
 });
 
 test("publicUrl must be an http(s) origin", () => {

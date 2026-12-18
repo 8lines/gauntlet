@@ -1,6 +1,7 @@
 import { isProtocolId } from "@8lines/gauntlet-protocol";
 import { isApiTokenHash } from "./api-tokens.js";
 import { parsePasswordHash, type PasswordHash } from "./passwords.js";
+import { isOperationImpact, isScopeGlob, type AccessScope } from "./scope.js";
 
 export type PasswordConfiguration =
   | { readonly kind: "shared"; readonly hash: PasswordHash }
@@ -12,8 +13,14 @@ export interface PasswordAuthConfiguration {
   readonly publicUrl: URL;
   readonly sessionTtlSeconds: number;
   readonly password: PasswordConfiguration;
-  /** API token hash to token name. */
-  readonly tokens: ReadonlyMap<string, string>;
+  /** API token hash to the token's name and scope. */
+  readonly tokens: ReadonlyMap<string, ApiTokenEntry>;
+}
+
+export interface ApiTokenEntry {
+  readonly name: string;
+  /** Absent ⇒ full access. */
+  readonly scope?: AccessScope;
 }
 
 export type AuthConfiguration = { readonly mode: "none" } | PasswordAuthConfiguration;
@@ -96,17 +103,41 @@ function passwordConfiguration(value: unknown): PasswordConfiguration {
   return Object.freeze({ kind: "users", users });
 }
 
-function apiTokens(value: unknown): ReadonlyMap<string, string> {
-  const tokens = new Map<string, string>();
+function scopeGlobs(value: unknown): readonly string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || !value.every(isScopeGlob)) throw invalid();
+  return Object.freeze([...new Set(value)]);
+}
+
+/** Unknown keys, empty lists and unknown impacts are refused rather than read as "no restriction". */
+function accessScope(value: unknown): AccessScope | undefined {
+  if (value === undefined) return undefined;
+  const record = plainRecord(value, ["targets", "operations", "maxImpact", "readOnly"]);
+  if (Object.keys(record).length === 0) throw invalid();
+  if (record.maxImpact !== undefined && !isOperationImpact(record.maxImpact)) throw invalid();
+  if (record.readOnly !== undefined && typeof record.readOnly !== "boolean") throw invalid();
+  const targets = scopeGlobs(record.targets);
+  const operations = scopeGlobs(record.operations);
+  return Object.freeze({
+    ...(targets === undefined ? {} : { targets }),
+    ...(operations === undefined ? {} : { operations }),
+    ...(record.maxImpact === undefined ? {} : { maxImpact: record.maxImpact }),
+    readOnly: record.readOnly === true,
+  });
+}
+
+function apiTokens(value: unknown): ReadonlyMap<string, ApiTokenEntry> {
+  const tokens = new Map<string, ApiTokenEntry>();
   if (value === undefined) return tokens;
   if (!Array.isArray(value)) throw invalid();
   const names = new Set<string>();
   for (const entry of value as unknown[]) {
-    const token = plainRecord(entry, ["name", "hash"]);
+    const token = plainRecord(entry, ["name", "hash", "scope"]);
     if (!isProtocolId(token.name) || names.has(token.name)) throw invalid();
     if (typeof token.hash !== "string" || !isApiTokenHash(token.hash) || tokens.has(token.hash)) throw invalid();
+    const scope = accessScope(token.scope);
     names.add(token.name);
-    tokens.set(token.hash, token.name);
+    tokens.set(token.hash, Object.freeze({ name: token.name, ...(scope === undefined ? {} : { scope }) }));
   }
   return tokens;
 }
