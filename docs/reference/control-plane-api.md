@@ -128,4 +128,4 @@ for every `/widget` path and never reads the directory. See
 [server configuration](../../apps/server/README.md#widget-routes) for headers
 and cache semantics.
 
-[Server configuration](../../apps/server/README.md) · [Architecture](../architecture.md) · [Documentation index](../README.md)
+[Server configuration](../../apps/server/README.md) · [Command-line client](cli.md) · [Architecture](../architecture.md) · [Documentation index](../README.md)

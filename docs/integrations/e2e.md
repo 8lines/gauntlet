@@ -112,6 +112,10 @@ changed prompt or tool set fails instead of silently replaying a stale
 recording. Provide `GAUNTLET_URL` and `GAUNTLET_TOKEN` as CI secrets for the
 non-production target only.
 
+To prepare data before the tests start, outside any test, run an operation
+with the `gauntlet` command from the same package; see the
+[command-line client](../reference/cli.md#github-actions).
+
 ## Troubleshooting
 
 `connectGauntlet` throws `GauntletConfigError` with a `code`:
