@@ -103,6 +103,13 @@
           "items": {
             "$ref": "#/definitions/safeTarget"
           }
+        },
+        "schedules": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/definitions/schedule"
+          }
         }
       },
       "additionalProperties": false
@@ -352,6 +359,22 @@
   },
   "additionalProperties": false,
   "definitions": {
+    "schedule": {
+      "type": "object",
+      "required": ["id", "cron", "targetId", "operationId"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "cron": { "type": "string", "minLength": 9, "maxLength": 256 },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "targetId": { "$ref": "#/definitions/id" },
+        "operationId": { "$ref": "#/definitions/id" },
+        "input": { "type": "object" },
+        "dryRun": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "acknowledgeImpact": { "enum": ["read", "write", "destructive"] }
+      },
+      "additionalProperties": false
+    },
     "id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"

@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { isAlias, parseAllDocuments, visit } from "yaml";
 import { authConfiguration, type AuthConfiguration } from "./auth/config.js";
 import { parseBasePath } from "./base-path.js";
+import { validateSchedules, type ScheduleConfig } from "./scheduler.js";
 import { validateStaticTargets, type StaticTargetConfig } from "./static-target-provider.js";
 
 export const DEFAULT_CONFIG_FILE = "/etc/gauntlet/config.yaml";
@@ -67,6 +68,7 @@ export interface ServerConfiguration {
   readonly widget: WidgetConfiguration;
   readonly auth: AuthConfiguration;
   readonly targets: readonly StaticTargetConfig[];
+  readonly schedules: readonly ScheduleConfig[];
 }
 
 const DISABLED_WIDGET: WidgetConfiguration = Object.freeze({ enabled: false });
@@ -220,7 +222,7 @@ function parseConfigurationText(path: string, bytes: Uint8Array): unknown {
 function validateConfigurationV1(value: unknown): ServerConfiguration {
   try {
     const record = ownDataRecord(value);
-    const allowed = ["version", "instance", "basePath", "targets", "widget", "auth"];
+    const allowed = ["version", "instance", "basePath", "targets", "widget", "auth", "schedules"];
     if (Object.keys(record).some((key) => !allowed.includes(key))
       || !["version", "instance", "targets"].every((key) => Object.hasOwn(record, key))
       || record.version !== 1) {
@@ -252,7 +254,8 @@ function validateConfigurationV1(value: unknown): ServerConfiguration {
     const widget = Object.hasOwn(record, "widget") ? widgetConfiguration(record.widget) : DISABLED_WIDGET;
     const auth = authConfiguration(record.auth);
     const basePath = Object.hasOwn(record, "basePath") ? parseBasePath(record.basePath) : "";
-    return Object.freeze({ version: 1, instance, basePath, widget, auth, targets });
+    const schedules = validateSchedules(record.schedules ?? [], targetIds);
+    return Object.freeze({ version: 1, instance, basePath, widget, auth, targets, schedules });
   } catch {
     throw configurationError("invalid-document");
   }

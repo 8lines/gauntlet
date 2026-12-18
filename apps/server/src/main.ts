@@ -155,6 +155,7 @@ export async function loadConfiguredServer(
     auth: { configuration: configuration.auth, ...(secret === undefined ? {} : { secret }) },
     environment: configuration.instance.environment,
     targets: configuration.targets,
+    schedules: configuration.schedules,
     mcp: mcpConfiguration(environment),
     widget: {
       enabled: configuration.widget.enabled,

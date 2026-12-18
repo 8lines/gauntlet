@@ -105,13 +105,23 @@ test("the draft-07 values schema preserves all canonical configuration fragments
   const schema = JSON.parse(await readFile(chartSchemaUrl, "utf8"));
   assert.equal(schema.$schema, "http://json-schema.org/draft-07/schema#");
   assert.equal(Object.hasOwn(schema, "$defs"), false);
-  for (const name of ["id", "environment", "origin", "target", "exactOrigin", "basePath", "widget", "targetWidget", "auth", "passwordHash"]) {
+  for (const name of ["id", "environment", "origin", "target", "exactOrigin", "basePath", "widget", "targetWidget", "auth", "passwordHash", "schedule"]) {
     assert.deepEqual(schema.definitions[name], normalizedDraft7Fragment(shared.$defs[name]), name);
   }
   const references = JSON.stringify(schema).match(/"\$ref":"([^"]+)"/g) ?? [];
   assert.equal(references.length > 0, true);
   assert.equal(references.every((reference) => reference.includes("#/definitions/")), true);
   assert.equal(/\(\?[=!<]/.test(JSON.stringify(schema)), false, "lookaround is not Helm-portable");
+});
+
+test("schedules pass through the chart and malformed schedules are rejected", () => {
+  const schedule = { id: "nightly", cron: "0 3 * * *", timezone: "Europe/Warsaw", targetId: "shop", operationId: "reset-demo-data", input: { scope: "demo" } };
+  const resources = render(undefined, ["--set-json", `config.schedules=${JSON.stringify([schedule])}`]);
+  const configMap = resources.find(({ kind }) => kind === "ConfigMap");
+  assert.deepEqual(parse(configMap.data["config.yaml"]).schedules, [schedule]);
+
+  helm(withStaging(["--set-json", `config.schedules=${JSON.stringify([{ ...schedule, secret: "x" }])}`]), 1);
+  helm(withStaging(["--set-json", `config.schedules=${JSON.stringify([{ ...schedule, acknowledgeImpact: "all" }])}`]), 1);
 });
 
 test("widget configuration passes through the chart and invalid origins are rejected", () => {

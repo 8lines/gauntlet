@@ -19,11 +19,13 @@ import {
 } from "./problem-response.js";
 import { principalActor, requestPrincipal } from "./auth/principal.js";
 import type { RunProxyService } from "./run-proxy-service.js";
+import type { Scheduler } from "./scheduler.js";
 
 export interface RouteDependencies {
   readonly dataSources: DataSourceService;
   readonly manifests: ManifestService;
   readonly runs: RunProxyService;
+  readonly scheduler: Pick<Scheduler, "list">;
   readonly maxUploadBytes: number;
 }
 
@@ -86,6 +88,9 @@ export function registerRoutes(app: FastifyInstance, dependencies: RouteDependen
     const targets = await dependencies.manifests.listTargets();
     return reply.code(200).send({ targets });
   });
+
+  app.get("/api/v1/schedules", async (_request, reply) =>
+    reply.code(200).send({ schedules: dependencies.scheduler.list() }));
 
   app.get("/api/v1/targets/:targetId/operations/:operationId", async (request, reply) => {
     const ids = pathIds(request, ["targetId", "operationId"]);

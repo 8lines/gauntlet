@@ -9,6 +9,7 @@ import type { DataSourceService } from "./data-source-service.js";
 import type { ManifestService } from "./manifest-service.js";
 import { ANONYMOUS, principalActor, principalStorage, requestPrincipal } from "./auth/principal.js";
 import type { RunProxyService } from "./run-proxy-service.js";
+import type { Scheduler } from "./scheduler.js";
 import { INTERNAL_ERROR_PROBLEM, INVALID_REQUEST_PROBLEM, PAYLOAD_TOO_LARGE_PROBLEM } from "./problem-response.js";
 import { safeProblem } from "./safe-problem.js";
 
@@ -21,6 +22,7 @@ export interface McpOptions {
 interface McpDependencies {
   readonly manifests: ManifestService;
   readonly runs: RunProxyService;
+  readonly scheduler: Pick<Scheduler, "list">;
   readonly dataSources: DataSourceService;
   readonly maxUploadBytes: number;
 }
@@ -135,6 +137,11 @@ function createServer(dependencies: McpDependencies): McpServer {
     description: "Request cooperative cancellation of a known run. Requires the target's gauntlet-run-cancellation@1 capability and operation cancellation support. Inspect the returned state; cancellation does not undo side effects.",
     inputSchema: z.strictObject(run), annotations: mutation,
   }, guard(async ({ targetId, runId }) => clientResult(await dependencies.runs.cancel(targetId, runId))));
+
+  server.registerTool("gauntlet_list_schedules", {
+    description: "List the operator-configured operation schedules with their cron expression, time zone, target, operation, next fire time and the result of the last fire. Read-only: schedules are changed only in the server configuration.",
+    inputSchema: z.strictObject({}), annotations: readOnly,
+  }, guard(async () => result({ schedules: dependencies.scheduler.list() })));
 
   server.registerTool("gauntlet_query_data_source", {
     description: "Query a declared data source for allowed field values. Supply dependencies as JSON-pointer keys from the operation definition; use nextCursor for pagination.",
