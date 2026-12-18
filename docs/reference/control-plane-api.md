@@ -18,6 +18,7 @@ also answer at the root.
 | `GET` | `/health` | Process liveness. |
 | `GET` | `/ready` | Validated local startup; does not probe adapters. |
 | `GET` | `/api/v1/targets` | Discover configured targets and their validated adapter state. |
+| `GET` | `/api/v1/runs` | List the run history: who ran what, newest first. |
 | `GET` | `/api/v1/targets/{targetId}/operations/{operationId}` | Read one complete operation definition. |
 | `POST` | `/api/v1/targets/{targetId}/operations/{operationId}/runs` | Validate and create a run. |
 | `GET` | `/api/v1/targets/{targetId}/runs/{runId}` | Read the latest validated run projection. |
@@ -98,6 +99,66 @@ cookie-authenticated `PUT` or `DELETE` must come from Gauntlet's own origin.
 
 Pins are stored in `gauntlet.sqlite` under `GAUNTLET_DATA_DIR`; without it the
 database is in memory and pins are lost on restart. See
+[server configuration](../../apps/server/README.md#runtime-environment).
+
+## Run history
+
+Gauntlet records every run created through the control plane, by the
+dashboard, the widget, an API token or MCP, in `gauntlet.sqlite`. A record is
+written when the adapter accepts the run; requests it refuses are not
+recorded. `GET /api/v1/runs` returns them newest first:
+
+```json
+{
+  "runs": [{
+    "targetId": "acme",
+    "runId": "run-1",
+    "operationId": "reset-password",
+    "operationRevision": "sha256:...",
+    "impact": "write",
+    "dryRun": false,
+    "principal": { "id": "user:anna", "displayName": "anna" },
+    "source": "dashboard",
+    "inputFields": ["email", "notify"],
+    "state": "failed",
+    "createdAt": "2026-12-18T10:00:00.000Z",
+    "terminalAt": "2026-12-18T10:00:04.000Z",
+    "problemType": "urn:gauntlet:problem:operation-failed"
+  }],
+  "nextCursor": "41"
+}
+```
+
+- `principal.id` is `user:<name>`, `token:<name>`, `shared`, or `anonymous`
+  while authentication is disabled. `source` is `mcp` for MCP calls,
+  `api-token` for REST calls authenticated with an API token, and `dashboard`
+  for every other REST call, including the widget and unauthenticated scripts.
+- `inputFields` lists the top-level input field names only. Input values are
+  never stored: operations take test-user e-mail addresses, names and secrets,
+  and a hash would not protect such guessable values.
+- `state` is the last state Gauntlet observed. It follows the run while a
+  client polls it, streams its events or cancels it through Gauntlet; a run
+  nobody follows after creation keeps the state the adapter first returned.
+  `terminalAt` is when Gauntlet first saw a terminal state and `problemType`
+  is the type of that run's Problem. All times are Gauntlet's clock.
+- Retrying a create that returns an already recorded run ID, such as an
+  idempotent retry, keeps the first record.
+
+Optional query parameters filter the list: `targetId`, `operationId`, `state`
+(a run state such as `failed`) and `principal` (an exact `principal.id`).
+`limit` takes 1 to 100 records per page, default 50. When more records match,
+the response carries `nextCursor`; pass it as `cursor` to read the next page.
+An unknown parameter, a repeated parameter or an invalid value returns 400
+`urn:gauntlet:problem:invalid-request`, and a database failure returns 500
+`urn:gauntlet:problem:run-history-unavailable`. With authentication enabled,
+every signed-in principal can read every record, like every run.
+
+Retention is bounded by `GAUNTLET_RUN_HISTORY_MAX_RUNS` (default 10000
+records) and `GAUNTLET_RUN_HISTORY_MAX_AGE_DAYS` (default 90 days). Without
+`GAUNTLET_DATA_DIR` the history is in memory and lost on restart. The history
+is a summary: the run's output, artifacts and follow-up actions stay in the
+in-memory projection that `GET /api/v1/targets/{targetId}/runs/{runId}`
+reads, which a restart still loses. See
 [server configuration](../../apps/server/README.md#runtime-environment).
 
 ## MCP and static dashboard
