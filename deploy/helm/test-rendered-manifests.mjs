@@ -870,3 +870,69 @@ test("extraEnv and envFrom render after the chart's own settings and cannot repl
     assert.deepEqual(render([stagingValues, "-"], [], { input: stringify(values), expectedStatus: 1 }), [], JSON.stringify(values));
   }
 });
+
+test("metrics render on their own port and Service, with optional annotations, ServiceMonitor and peers", () => {
+  const monitoring = {
+    namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "monitoring" } },
+    podSelector: { matchLabels: { "app.kubernetes.io/name": "prometheus" } },
+  };
+  const resources = render([stagingValues, "-"], [], { input: stringify({
+    metrics: {
+      enabled: true,
+      port: 9100,
+      scrapeAnnotations: true,
+      serviceMonitor: { enabled: true, interval: "15s", labels: { release: "kube-prometheus" } },
+      networkPolicyPeers: [monitoring],
+    },
+    networkPolicy: { enabled: true },
+  }) });
+  const deployment = resources.find(({ kind }) => kind === "Deployment");
+  const container = deployment.spec.template.spec.containers[0];
+  assert.deepEqual(container.ports, [
+    { name: "http", containerPort: 8080, protocol: "TCP" },
+    { name: "metrics", containerPort: 9100, protocol: "TCP" },
+  ]);
+  assert.deepEqual(container.env.filter(({ name }) => name.startsWith("GAUNTLET_METRICS_")), [
+    { name: "GAUNTLET_METRICS_ENABLED", value: "true" },
+    { name: "GAUNTLET_METRICS_HOST", value: "0.0.0.0" },
+    { name: "GAUNTLET_METRICS_PORT", value: "9100" },
+  ]);
+  const annotations = deployment.spec.template.metadata.annotations;
+  assert.equal(annotations["prometheus.io/scrape"], "true");
+  assert.equal(annotations["prometheus.io/port"], "9100");
+  assert.equal(annotations["prometheus.io/path"], "/metrics");
+
+  const services = resources.filter(({ kind }) => kind === "Service");
+  assert.deepEqual(services.map(({ metadata }) => metadata.name), ["gauntlet", "gauntlet-metrics"]);
+  assert.deepEqual(services[0].spec.ports.map(({ name }) => name), ["http"], "the main Service never carries metrics");
+  assert.deepEqual(services[1].spec.ports, [{ name: "metrics", port: 9100, targetPort: "metrics", protocol: "TCP" }]);
+  assert.equal(services[1].spec.type, "ClusterIP");
+
+  const monitor = resources.find(({ kind }) => kind === "ServiceMonitor");
+  assert.equal(monitor.apiVersion, "monitoring.coreos.com/v1");
+  assert.equal(monitor.metadata.labels.release, "kube-prometheus");
+  assert.equal(monitor.spec.selector.matchLabels["gauntlet.8lines.io/endpoint"], "metrics");
+  assert.deepEqual(monitor.spec.endpoints, [{ port: "metrics", path: "/metrics", interval: "15s" }]);
+
+  const policy = resources.find(({ kind }) => kind === "NetworkPolicy");
+  assert.deepEqual(policy.spec.ingress, [{ from: [monitoring], ports: [{ protocol: "TCP", port: 9100 }] }]);
+});
+
+test("metrics stay off by default and reject the dashboard port and overriding environment", () => {
+  const resources = render();
+  assert.equal(resources.some(({ kind, metadata }) => kind === "ServiceMonitor" || metadata.name === "gauntlet-metrics"), false);
+  const annotations = resources.find(({ kind }) => kind === "Deployment").spec.template.metadata.annotations;
+  assert.equal(Object.hasOwn(annotations, "prometheus.io/scrape"), false);
+  // A ServiceMonitor alone does nothing while metrics are disabled.
+  assert.equal(render([stagingValues], ["--set", "metrics.serviceMonitor.enabled=true"])
+    .some(({ kind }) => kind === "ServiceMonitor"), false);
+  for (const input of [
+    { metrics: { enabled: true, port: 8080 } },
+    { metrics: { enabled: true, port: 80 } },
+    { metrics: { enabled: true, unknown: true } },
+    { metrics: { serviceMonitor: { interval: "soon" } } },
+    { extraEnv: [{ name: "GAUNTLET_METRICS_ENABLED", value: "true" }] },
+  ]) {
+    assert.deepEqual(render([stagingValues, "-"], [], { input: stringify(input), expectedStatus: 1 }), [], JSON.stringify(input));
+  }
+});

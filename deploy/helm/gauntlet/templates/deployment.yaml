@@ -24,6 +24,11 @@ spec:
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+        {{- if and .Values.metrics.enabled .Values.metrics.scrapeAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.metrics.port | quote }}
+        prometheus.io/path: /metrics
+        {{- end }}
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum | quote }}
     spec:
       automountServiceAccountToken: false
@@ -50,6 +55,11 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
           env:
             - name: GAUNTLET_HOST
               value: "0.0.0.0"
@@ -61,6 +71,14 @@ spec:
               value: {{ .Values.mcp.enabled | quote }}
             - name: GAUNTLET_MCP_ALLOWED_ORIGINS_JSON
               value: {{ .Values.mcp.allowedOrigins | toJson | quote }}
+            {{- if .Values.metrics.enabled }}
+            - name: GAUNTLET_METRICS_ENABLED
+              value: "true"
+            - name: GAUNTLET_METRICS_HOST
+              value: "0.0.0.0"
+            - name: GAUNTLET_METRICS_PORT
+              value: {{ .Values.metrics.port | quote }}
+            {{- end }}
             {{- if .Values.persistence.enabled }}
             - name: GAUNTLET_DATA_DIR
               value: "/var/lib/gauntlet"

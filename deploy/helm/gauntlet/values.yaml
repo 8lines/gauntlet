@@ -32,6 +32,21 @@ service:
   type: ClusterIP
   port: 8080
 
+# Prometheus metrics on a separate, unauthenticated container port, exposed by
+# its own ClusterIP Service (<fullname>-metrics). Never route it through the ingress.
+metrics:
+  enabled: false
+  port: 9464
+  # Adds prometheus.io/scrape, /port and /path Pod annotations.
+  scrapeAnnotations: false
+  serviceMonitor:
+    # Needs the Prometheus Operator CRDs (monitoring.coreos.com/v1).
+    enabled: false
+    interval: 30s
+    labels: {}
+  # With networkPolicy.enabled, the peers admitted to the metrics port only.
+  networkPolicyPeers: []
+
 ingress:
   enabled: false
   className: ""
