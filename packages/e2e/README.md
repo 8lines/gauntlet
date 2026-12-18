@@ -103,6 +103,14 @@ when the model does not need the link.
 
 The API token never appears in a return value, tool result or error.
 
+## Command line
+
+The package also installs a `gauntlet` command that lists and runs operations
+from scripts and CI pipelines, for example to prepare a data set before the
+tests (`pnpm exec gauntlet run <target> <operation> --wait`). It reads
+`GAUNTLET_URL` and `GAUNTLET_TOKEN`. See the
+[command-line client reference](../../docs/reference/cli.md).
+
 ## License
 
 Apache-2.0

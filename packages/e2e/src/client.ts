@@ -3,7 +3,9 @@ import { ControlPlaneHttpError, type RunProblem } from "./errors.js";
 
 export interface TargetSummary {
   readonly id: string;
-  readonly manifest?: { readonly profiles?: readonly string[] };
+  readonly label?: string;
+  readonly state?: string;
+  readonly manifest?: { readonly profiles?: readonly string[]; readonly operations?: readonly { readonly id: string; readonly label: string }[] };
 }
 
 export interface ControlPlaneClient {
@@ -11,6 +13,7 @@ export interface ControlPlaneClient {
   getOperation(targetId: string, operationId: string): Promise<OperationDefinition>;
   createRun(targetId: string, operationId: string, body: CreateRunRequest): Promise<Run>;
   getRun(targetId: string, runId: string): Promise<Run>;
+  cancelRun(targetId: string, runId: string): Promise<Run>;
   createSessionLaunch(targetId: string, runId: string, artifactId: string): Promise<SessionLaunchResponse>;
 }
 
@@ -42,6 +45,7 @@ export function createControlPlaneClient(options: { baseUrl: string; token: stri
     getOperation: (t, o) => request("GET", `api/v1/targets/${e(t)}/operations/${e(o)}`),
     createRun: (t, o, body) => request("POST", `api/v1/targets/${e(t)}/operations/${e(o)}/runs`, body),
     getRun: (t, r) => request("GET", `api/v1/targets/${e(t)}/runs/${e(r)}`),
+    cancelRun: (t, r) => request("POST", `api/v1/targets/${e(t)}/runs/${e(r)}/cancel`, {}),
     createSessionLaunch: (t, r, a) => request("POST", `api/v1/targets/${e(t)}/runs/${e(r)}/artifacts/${e(a)}/launch`, {}),
   };
 }

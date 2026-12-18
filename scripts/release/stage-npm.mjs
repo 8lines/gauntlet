@@ -131,6 +131,7 @@ const CONTRACTS = Object.freeze({
     exports: Object.freeze({
       ".": Object.freeze({ types: "./dist/index.d.ts", import: "./dist/index.js" }),
     }),
+    bin: Object.freeze({ gauntlet: "./dist/cli.js" }),
     dependencies: Object.freeze({ "@8lines/gauntlet-protocol": "workspace:*" }),
     devDependencies: Object.freeze({ ai: "7.0.180", e2e: "0.26.1" }),
     peerDependencies: Object.freeze({ ai: "^7.0.0", e2e: "^0.26.1" }),

@@ -454,12 +454,13 @@ void pageSubject;
       "Usage: gauntlet-conformance-extended --enabled-base-url ABSOLUTE_HTTP_ORIGIN --disabled-base-url ABSOLUTE_HTTP_ORIGIN --scenario PATH\n",
     ],
     ["gauntlet-conformance-fixture", "Fixture configuration failed\n"],
+    ["gauntlet", "gauntlet: GAUNTLET_URL is not set\n", ["targets"]],
   ];
-  for (const [binary, expectedError] of binCases) {
+  for (const [binary, expectedError, args = []] of binCases) {
     const path = join(consumer, "node_modules", ".bin", binary);
     assert.equal(existsSync(path), true);
     assert.equal(realpathSync(path).startsWith(realpathSync(join(consumer, "node_modules")) + sep), true);
-    const result = spawnSync(path, [], {
+    const result = spawnSync(path, args, {
       cwd: consumer,
       env: environment,
       encoding: "utf8",
