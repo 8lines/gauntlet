@@ -7,6 +7,7 @@ import { decodeAuthSecret } from "./auth/secret.js";
 import { parseBasePath } from "./base-path.js";
 import { validateMcpOptions, type McpOptions } from "./mcp.js";
 import { loadServerConfiguration, type ServerConfiguration } from "./config.js";
+import { createServerMetrics } from "./metrics.js";
 import { parseAllowedHosts } from "./request-security.js";
 
 export interface ListenAddress {
@@ -38,17 +39,46 @@ function ownEnvironmentString(
   }
 }
 
-export function listenAddress(environment: Readonly<Record<string, string | undefined>>): ListenAddress {
-  const host = ownEnvironmentString(environment, "GAUNTLET_HOST") ?? "0.0.0.0";
-  const rawPort = ownEnvironmentString(environment, "GAUNTLET_PORT") ?? "8080";
+function parseListenAddress(host: string, rawPort: string, message: string): ListenAddress {
   if (host.trim().length === 0 || !/^[0-9]+$/.test(rawPort)) {
-    throw new TypeError("Invalid server listen configuration");
+    throw new TypeError(message);
   }
   const port = Number(rawPort);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
-    throw new TypeError("Invalid server listen configuration");
+    throw new TypeError(message);
   }
   return Object.freeze({ host, port });
+}
+
+export function listenAddress(environment: Readonly<Record<string, string | undefined>>): ListenAddress {
+  return parseListenAddress(
+    ownEnvironmentString(environment, "GAUNTLET_HOST") ?? "0.0.0.0",
+    ownEnvironmentString(environment, "GAUNTLET_PORT") ?? "8080",
+    "Invalid server listen configuration",
+  );
+}
+
+export const DEFAULT_METRICS_PORT = 9464;
+
+/**
+ * The internal metrics listener from `GAUNTLET_METRICS_ENABLED`, `GAUNTLET_METRICS_HOST` (default
+ * `GAUNTLET_HOST`) and `GAUNTLET_METRICS_PORT` (default 9464), or undefined when metrics are off.
+ * The port must differ from `GAUNTLET_PORT`, so `/metrics` is never served next to the dashboard.
+ */
+export function metricsConfiguration(environment: Readonly<Record<string, string | undefined>>): ListenAddress | undefined {
+  const enabled = ownEnvironmentString(environment, "GAUNTLET_METRICS_ENABLED");
+  if (enabled !== undefined && enabled !== "true" && enabled !== "false") {
+    throw new TypeError("Invalid metrics configuration");
+  }
+  if (enabled !== "true") return undefined;
+  const server = listenAddress(environment);
+  const address = parseListenAddress(
+    ownEnvironmentString(environment, "GAUNTLET_METRICS_HOST") ?? server.host,
+    ownEnvironmentString(environment, "GAUNTLET_METRICS_PORT") ?? String(DEFAULT_METRICS_PORT),
+    "Invalid metrics configuration",
+  );
+  if (address.port === server.port) throw new TypeError("Invalid metrics configuration");
+  return address;
 }
 
 export function mcpConfiguration(environment: Readonly<Record<string, string | undefined>>): McpOptions {
@@ -131,8 +161,10 @@ export function authSecret(environment: Readonly<Record<string, string | undefin
 export interface ConfiguredServer {
   /** The validated configuration file (or legacy environment) document. */
   readonly configuration: ServerConfiguration;
-  /** Exactly what `createConfiguredApp` passes to `createApp`. */
+  /** Exactly what `createConfiguredApp` passes to `createApp`, except the metrics recorder. */
   readonly options: CreateAppOptions;
+  /** The internal metrics listener, or undefined when metrics are off. */
+  readonly metrics?: ListenAddress;
 }
 
 /**
@@ -150,6 +182,7 @@ export async function loadConfiguredServer(
   const dataDir = ownEnvironmentString(environment, "GAUNTLET_DATA_DIR");
   const secret = configuration.auth.mode === "none" ? undefined : authSecret(environment);
   const allowedHosts = allowedHostsConfiguration(environment);
+  const metrics = metricsConfiguration(environment);
   const options: CreateAppOptions = {
     basePath: basePathConfiguration(environment, configuration.basePath),
     auth: { configuration: configuration.auth, ...(secret === undefined ? {} : { secret }) },
@@ -164,17 +197,26 @@ export async function loadConfiguredServer(
     ...(dashboardDir === undefined ? {} : { dashboardDir }),
     ...(dataDir === undefined ? {} : { dataDir }),
   };
-  return { configuration, options };
+  return { configuration, options, ...(metrics === undefined ? {} : { metrics }) };
 }
 
 export async function createConfiguredApp(
   environment: Readonly<Record<string, string | undefined>>,
   dependencies: ConfiguredAppDependencies = {},
 ): Promise<FastifyInstance> {
-  const { configuration, options } = await loadConfiguredServer(environment, dependencies);
+  const { configuration, options, metrics } = await loadConfiguredServer(environment, dependencies);
   if (configuration.auth.mode === "none") emitAuthDisabledWarning();
   if (options.dataDir === undefined) emitDataEphemeralWarning();
-  return await createApp(options);
+  if (metrics === undefined) return await createApp(options);
+  const recorder = createServerMetrics();
+  const app = await createApp({ ...options, metrics: recorder });
+  try {
+    await recorder.listen(metrics.host, metrics.port);
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+  return app;
 }
 
 export async function main(environment: NodeJS.ProcessEnv = process.env): Promise<void> {

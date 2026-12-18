@@ -4,6 +4,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { computeRevision, PAGE_PLACEMENTS_PROFILE, type AdapterManifest, type JsonObject } from "@8lines/gauntlet-protocol";
 import { createApp, type CreateAppOptions } from "../src/app.js";
 import { mcpConfiguration } from "../src/main.js";
+import { createServerMetrics } from "../src/metrics.js";
 import {
   createFakeAdapter, createHappyManifest, createHappyOperation, createManifestWithEnvironment,
   fakeTarget, validCreateRunRequest,
@@ -217,4 +218,16 @@ test("MCP environment settings fail closed and do not echo configuration values"
   const hostile = Object.defineProperty({}, "GAUNTLET_MCP_ENABLED", { enumerable: true, get() { accessed = true; return "true"; } });
   assert.throws(() => mcpConfiguration(hostile), /Invalid server environment configuration/);
   assert.equal(accessed, false);
+});
+
+test("MCP tool calls are counted by tool and outcome", async (t) => {
+  const metrics = createServerMetrics();
+  const { call } = await setup(t, undefined, { metrics });
+  await call("list_targets");
+  assert.equal((await call("get_run", { targetId: fakeTarget.id, runId: "missing-run" })).error, true);
+  const lines = (await metrics.render()).split("\n").filter((line) => line.startsWith("gauntlet_mcp_tool_calls_total{"));
+  assert.deepEqual(lines, [
+    'gauntlet_mcp_tool_calls_total{tool="gauntlet_list_targets",outcome="ok"} 1',
+    'gauntlet_mcp_tool_calls_total{tool="gauntlet_get_run",outcome="error"} 1',
+  ]);
 });

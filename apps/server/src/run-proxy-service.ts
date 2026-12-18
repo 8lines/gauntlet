@@ -35,6 +35,7 @@ import { ownFrozenJson } from "./ownership.js";
 import { safeRunProjection } from "./safe-problem.js";
 import type { TargetRegistry } from "./target-registry.js";
 import type { GauntletStore } from "./gauntlet-store.js";
+import type { ServerMetrics } from "./metrics.js";
 
 const INVALID_RESPONSE: Problem = Object.freeze({
   type: "urn:gauntlet:problem:adapter-invalid-response",
@@ -105,6 +106,7 @@ export interface RunProxyServiceOptions {
   readonly manifests: ManifestService;
   readonly store: GauntletStore;
   readonly clock?: () => Date;
+  readonly metrics?: ServerMetrics;
 }
 
 function failure<T>(problem: Problem): ClientResult<T> {
@@ -284,6 +286,7 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
         || !projectionIsValid(ownedIncoming, storedRead.run)) {
         return failure(INVALID_RESPONSE);
       }
+      options.metrics?.runSaved(target.id, previous, storedRead.run);
       return { ok: true, value: storedRead.run };
     } catch {
       return failure(INVALID_RESPONSE);

@@ -18,6 +18,7 @@ import { basePathRouting, injectBasePath, parseBasePath } from "./base-path.js";
 import { createDataSourceService } from "./data-source-service.js";
 import { openDatabase } from "./database.js";
 import { registerMcp, validateMcpOptions, type McpOptions } from "./mcp.js";
+import type { ServerMetrics } from "./metrics.js";
 import { createInMemoryGauntletStore } from "./in-memory-gauntlet-store.js";
 import { createManifestService } from "./manifest-service.js";
 import {
@@ -81,6 +82,8 @@ export interface CreateAppOptions {
    * pinned operations. Omitted ⇒ the database is in memory and is lost on restart.
    */
   readonly dataDir?: string;
+  /** Records Prometheus metrics, served on their own listener (`metrics.listen`) and closed with the app. */
+  readonly metrics?: ServerMetrics;
 }
 
 export interface AuthOptions {
@@ -131,7 +134,9 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     manifests,
     store,
     ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.metrics === undefined ? {} : { metrics: options.metrics }),
   });
+  options.metrics?.setTargetSource(() => manifests.listTargets());
 
   const database = openDatabase({
     clock,
@@ -164,8 +169,10 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       ...(mcp.allowedOrigins === undefined ? {} : { mcpAllowedOrigins: mcp.allowedOrigins }),
     });
     routing.install(app);
+    options.metrics?.instrument(app);
     app.addHook("onClose", async () => {
       if (database.isOpen) database.close();
+      await options.metrics?.close();
     });
     app.addContentTypeParser(
       /^multipart\/form-data(?:\s*;|$)/i,
@@ -179,7 +186,13 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     const dataSources = createDataSourceService(client, manifests);
     registerRoutes(app, { dataSources, manifests, runs, maxUploadBytes });
     registerPinRoutes(app, { pins: createSqlitePinStore(database), registry, clock });
-    registerMcp(app, { dataSources, manifests, runs, maxUploadBytes }, mcp);
+    registerMcp(app, {
+      dataSources,
+      manifests,
+      runs,
+      maxUploadBytes,
+      ...(options.metrics === undefined ? {} : { metrics: options.metrics }),
+    }, mcp);
     await app.ready();
     return app;
   } catch (error) {
