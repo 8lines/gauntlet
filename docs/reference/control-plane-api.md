@@ -213,8 +213,6 @@ for every `/widget` path and never reads the directory. See
 [server configuration](../../apps/server/README.md#widget-routes) for headers
 and cache semantics.
 
-[Server configuration](../../apps/server/README.md) · [Architecture](../architecture.md) · [Documentation index](../README.md)
-
 ## Schedules
 
 `GET /api/v1/schedules` returns the [configured schedules](../../config/README.md#schedules)
@@ -252,3 +250,5 @@ non-started fire has a `reason`: `previous-fire-in-progress`,
 `confirmation-not-acknowledged`, `dry-run-unsupported`, `input-invalid` or
 `run-rejected`, and may carry a sanitized `problem`. The schedule's input is
 never returned. Poll a started run with its `runId` through the run routes.
+
+[Server configuration](../../apps/server/README.md) · [Command-line client](cli.md) · [Architecture](../architecture.md) · [Documentation index](../README.md)
