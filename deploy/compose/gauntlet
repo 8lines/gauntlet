@@ -403,13 +403,21 @@ run_config() {
   for argument do
     case $argument in
       -o*|--output|--output=*)
-        printf '%s\n' 'Gauntlet config writes only to stdout so the signing secret can be masked; redirect stdout instead of using --output.' >&2
+        printf '%s\n' 'Gauntlet config writes only to stdout so secrets can be masked; redirect stdout instead of using --output.' >&2
         exit "$EX_USAGE"
         ;;
     esac
   done
-  read_env GAUNTLET_AUTH_SECRET
-  if [ -z "$env_value" ]; then
+  # Every value that must not reach stdout: the signing secret and the webhook URLs and secrets.
+  masks=
+  for masked_key in GAUNTLET_AUTH_SECRET GAUNTLET_WEBHOOK_1_URL GAUNTLET_WEBHOOK_1_SECRET GAUNTLET_WEBHOOK_2_URL GAUNTLET_WEBHOOK_2_SECRET; do
+    read_env "$masked_key"
+    if [ -n "$env_value" ]; then
+      masks="$masks$env_value
+"
+    fi
+  done
+  if [ -z "$masks" ]; then
     exec docker compose \
       --project-name gauntlet \
       --project-directory "$distribution_dir" \
@@ -417,7 +425,7 @@ run_config() {
       -f "$compose_file" \
       config "$@"
   fi
-  # Replace every literal occurrence of the secret on stdout; Compose's exit
+  # Replace every literal occurrence of each value on stdout; Compose's exit
   # status travels around the filter on descriptor 3.
   config_status=$(
     {
@@ -425,16 +433,22 @@ run_config() {
         set +e
         compose config "$@"
         printf '%s\n' "$?" >&3
-      } | GAUNTLET_WRAPPER_MASK=$env_value awk '
-        BEGIN { secret = ENVIRON["GAUNTLET_WRAPPER_MASK"]; size = length(secret) }
+      } | GAUNTLET_WRAPPER_MASK=$masks awk '
+        BEGIN { count = split(ENVIRON["GAUNTLET_WRAPPER_MASK"], secrets, "\n") }
         {
-          rest = $0
-          masked = ""
-          while ((position = index(rest, secret)) > 0) {
-            masked = masked substr(rest, 1, position - 1) "********"
-            rest = substr(rest, position + size)
+          line = $0
+          for (i = 1; i <= count; i++) {
+            secret = secrets[i]
+            if (secret == "") continue
+            rest = line
+            masked = ""
+            while ((position = index(rest, secret)) > 0) {
+              masked = masked substr(rest, 1, position - 1) "********"
+              rest = substr(rest, position + length(secret))
+            }
+            line = masked rest
           }
-          print masked rest
+          print line
         }
       ' >&4
     } 3>&1

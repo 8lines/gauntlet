@@ -50,6 +50,7 @@
     "docs/reference/protocol-model.md",
     "docs/reference/repository.md",
     "docs/reference/run-lifecycle.md",
+    "docs/reference/webhooks.md",
     "docs/user-guide.md",
     "examples/next/README.md",
     "examples/node-adapter/README.md",

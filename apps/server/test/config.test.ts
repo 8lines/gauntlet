@@ -200,6 +200,7 @@ test("loads the standalone Compose example through the bounded configuration pat
     basePath: "",
     widget: { enabled: false },
     auth: { mode: "none" },
+    notifications: { webhooks: [] },
     targets: [
       {
         id: "billing",
@@ -242,6 +243,7 @@ test("loads the isolated Compose smoke configuration with two exact targets", as
     basePath: "",
     widget: { enabled: false },
     auth: { mode: "none" },
+    notifications: { webhooks: [] },
     targets: [
       {
         id: "fixture-a",

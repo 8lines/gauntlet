@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { parseDocument } from "yaml";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { DEFAULT_CONFIG_FILE, MAX_CONFIG_BYTES } from "../src/config.js";
+import { notificationsConfiguration } from "../src/notifications.js";
 
 const root = new URL("../../../", import.meta.url);
 const schemaUrl = new URL("config/gauntlet-config-v1.schema.json", root);
@@ -137,6 +138,38 @@ test("the v1 schema accepts password authentication and rejects unknown modes", 
       { mode: "password", publicUrl: "https://gauntlet.qa.internal", password: { shared: { hash } }, tokens: [{ name: "ci", hash: tokenHash, scope }] })),
   ];
   for (const auth of rejected) assert.equal(validate({ ...base, auth }), false, JSON.stringify(auth));
+});
+
+test("the v1 schema accepts webhooks by environment variable name and matches the runtime parser", async () => {
+  const schema = JSON.parse(await readFile(schemaUrl, "utf8")) as object;
+  const validate = new Ajv2020({ allErrors: true, strict: true, validateFormats: false }).compile(schema);
+  const base = await document("config.valid.json") as Record<string, unknown>;
+  const json = { id: "audit", urlEnv: "AUDIT_URL", secretEnv: "AUDIT_SECRET", format: "json", events: ["run.failed"] };
+  const accepted = [
+    { webhooks: [] },
+    { publicUrl: "https://gauntlet.qa.example.test", webhooks: [json] },
+    { webhooks: [{ id: "chat", urlEnv: "CHAT_URL", format: "slack", events: ["run.accepted", "run.timed_out"], targets: ["acme"], operations: ["reset"], minimumImpact: "destructive" }] },
+  ];
+  for (const notifications of accepted) {
+    assert.equal(validate({ ...base, notifications }), true, JSON.stringify(validate.errors));
+    assert.doesNotThrow(() => notificationsConfiguration(notifications));
+  }
+  const rejected = [
+    {},
+    { webhooks: [{ ...json, secretEnv: undefined }] },
+    { webhooks: [{ ...json, url: "https://hooks.example.test/secret" }] },
+    { webhooks: [{ ...json, urlEnv: "audit_url" }] },
+    { webhooks: [{ ...json, events: [] }] },
+    { webhooks: [{ ...json, events: ["run.started"] }] },
+    { webhooks: [{ ...json, format: "teams" }] },
+    { webhooks: [{ ...json, minimumImpact: "high" }] },
+    { webhooks: [{ ...json, targets: [] }] },
+    { publicUrl: "https://gauntlet.qa.example.test/base", webhooks: [] },
+  ].map((notifications) => JSON.parse(JSON.stringify(notifications)) as Record<string, unknown>);
+  for (const notifications of rejected) {
+    assert.equal(validate({ ...base, notifications }), false, JSON.stringify(notifications));
+    assert.throws(() => notificationsConfiguration(notifications), TypeError, JSON.stringify(notifications));
+  }
 });
 
 test("the v1 schema accepts a canonical basePath only", async () => {

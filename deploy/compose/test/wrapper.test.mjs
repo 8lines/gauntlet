@@ -762,6 +762,22 @@ test("remediation commands still run with an unsafe bind", async () => {
   }
 });
 
+test("config masks webhook URLs and secrets with the signing secret", async () => {
+  const instance = await cleanFixture();
+  try {
+    const url = "https://hooks.example.test/services/T000/B000/secret-path-token";
+    const secret = "w".repeat(40);
+    await setEnvironment(instance, { GAUNTLET_AUTH_SECRET: STRONG_SECRET, GAUNTLET_WEBHOOK_1_URL: url, GAUNTLET_WEBHOOK_2_SECRET: secret });
+    const result = run(instance, ["config", "--format", "json"], {
+      FAKE_DOCKER_STDOUT: `{"a":"${STRONG_SECRET}","b":"${url}","c":"${secret}","d":"plain"}`,
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, '{"a":"********","b":"********","c":"********","d":"plain"}\n');
+  } finally {
+    await cleanup(instance);
+  }
+});
+
 test("config masks the signing secret and preserves the Compose status", async () => {
   const instance = await cleanFixture();
   try {

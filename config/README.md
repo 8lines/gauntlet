@@ -53,7 +53,7 @@ This is the same semantic document as
 [`fixtures/config.valid.json`](fixtures/config.valid.json).
 
 The root requires `version`, `instance`, and `targets` and also accepts the
-optional `basePath`, `widget`, and `auth` objects described below; `version`
+optional `basePath`, `widget`, `auth`, and `notifications` objects described below; `version`
 must be `1`. Objects are closed, so an unknown root, instance, target, or
 environment field fails startup. There must be at least one target and target `id` values
 must be unique. Each target must declare an `expectedEnvironment`. Gauntlet
@@ -162,6 +162,28 @@ days. `tokens` lists static API tokens by unique `name` and unique hash. The
 file holds only hashes, produced by `node dist/auth-cli.js hash-password` and
 `create-token`; the signing secret comes from `GAUNTLET_AUTH_SECRET`, never
 from this file. See [authentication](../docs/deployment/authentication.md).
+
+## Notifications
+
+The optional top-level `notifications` object posts run events to outbound
+webhooks, such as a Slack channel when a run fails:
+
+```yaml
+notifications:
+  publicUrl: https://gauntlet.qa.internal
+  webhooks:
+    - id: qa-chat
+      urlEnv: GAUNTLET_WEBHOOK_1_URL
+      format: slack
+      events: [run.failed, run.timed_out]
+      minimumImpact: write
+```
+
+Each webhook names the environment variable that holds its URL (`urlEnv`) and,
+for `format: json`, its signing secret (`secretEnv`); the file never holds
+either value. `publicUrl` is the origin of the run links and defaults to
+`auth.publicUrl`. See [run notifications](../docs/reference/webhooks.md) for
+every field, the payload and signature verification.
 
 ## File selection and parsing
 

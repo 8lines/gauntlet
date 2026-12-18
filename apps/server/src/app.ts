@@ -19,6 +19,7 @@ import { basePathRouting, injectBasePath, parseBasePath } from "./base-path.js";
 import { createDataSourceService } from "./data-source-service.js";
 import { openDatabase } from "./database.js";
 import { registerMcp, validateMcpOptions, type McpOptions } from "./mcp.js";
+import { createRunNotifier, type NotificationOptions, type RunNotifier, type RunNotifierTiming } from "./notifications.js";
 import { createInMemoryGauntletStore } from "./in-memory-gauntlet-store.js";
 import { createManifestService } from "./manifest-service.js";
 import {
@@ -90,6 +91,10 @@ export interface CreateAppOptions {
   readonly dataDir?: string;
   /** Run history retention; each limit defaults to `DEFAULT_RUN_HISTORY_*`. */
   readonly runHistory?: Partial<RunHistoryRetention>;
+  /** Outbound run webhooks with their resolved URLs and secrets; omitted ⇒ none. */
+  readonly notifications?: NotificationOptions;
+  /** Overrides webhook delivery and fallback-read timing; for tests. */
+  readonly notificationTiming?: RunNotifierTiming;
 }
 
 export interface AuthOptions {
@@ -148,8 +153,18 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
   });
 
   // Closed by the Fastify onClose hook, or here when composition fails before there is an app to close.
+  let notifier: RunNotifier | undefined;
   try {
     const history = createSqliteRunHistory(database, retention, clock);
+    notifier = options.notifications === undefined || options.notifications.webhooks.length === 0
+      ? undefined
+      : createRunNotifier({
+          environment: options.environment,
+          basePath,
+          notifications: options.notifications,
+          refresh: (targetId, runId) => runs.get(targetId, runId),
+          ...(options.notificationTiming === undefined ? {} : { timing: options.notificationTiming }),
+        });
     const runs = createRunProxyService({
       registry,
       client,
@@ -157,6 +172,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
       store,
       history,
       ...(options.clock === undefined ? {} : { clock: options.clock }),
+      ...(notifier === undefined ? {} : { onProjection: notifier.observe }),
     });
     const app = Fastify({
       logger: false,
@@ -183,6 +199,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     });
     routing.install(app);
     app.addHook("onClose", async () => {
+      notifier?.close();
       if (database.isOpen) database.close();
     });
     app.addContentTypeParser(
@@ -202,6 +219,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     await app.ready();
     return app;
   } catch (error) {
+    notifier?.close();
     if (database.isOpen) database.close();
     throw error;
   }

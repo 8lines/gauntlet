@@ -36,6 +36,7 @@ import { safeRunProjection } from "./safe-problem.js";
 import type { TargetRegistry } from "./target-registry.js";
 import type { GauntletStore } from "./gauntlet-store.js";
 import type { RunHistory, RunSource } from "./run-history.js";
+import type { RunTransition } from "./notifications.js";
 
 const INVALID_RESPONSE: Problem = Object.freeze({
   type: "urn:gauntlet:problem:adapter-invalid-response",
@@ -113,6 +114,8 @@ export interface RunProxyServiceOptions {
   /** Durable record of created runs; omitted ⇒ nothing is recorded. */
   readonly history?: RunHistory;
   readonly clock?: () => Date;
+  /** Told about every run projection a caller reads or creates; must not throw or block. */
+  readonly onProjection?: (transition: RunTransition) => void;
 }
 
 function failure<T>(problem: Problem): ClientResult<T> {
@@ -241,11 +244,20 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
     }
   };
 
+  const report = (transition: RunTransition): void => {
+    try {
+      options.onProjection?.(transition);
+    } catch {
+      // Notifications never change the outcome of a run request.
+    }
+  };
+
   const saveProjection = async (
     target: AdapterTarget,
     incoming: Run,
     definition: OperationDefinition,
     manifest: AdapterManifest,
+    actor?: RunActor,
   ): Promise<ClientResult<Run>> => {
     const definitions = new Map<string, Promise<OperationDefinition | undefined>>([
       [definition.id, Promise.resolve(definition)],
@@ -284,6 +296,7 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
         return failure(INVALID_RESPONSE);
       }
       if (previous !== undefined && previous.sequence === ownedIncoming.sequence) {
+        report({ targetId: target.id, definition, previous, run: previous });
         return { ok: true, value: safeRunProjection(previous) };
       }
       options.store.saveRun(target.id, ownedIncoming);
@@ -302,6 +315,7 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
         return failure(INVALID_RESPONSE);
       }
       writeHistory((history) => history.observe(target.id, storedRead.run));
+      report({ targetId: target.id, definition, previous, run: storedRead.run, ...(actor === undefined ? {} : { actor }) });
       return { ok: true, value: storedRead.run };
     } catch {
       return failure(INVALID_RESPONSE);
@@ -489,6 +503,7 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
         result.value,
         resolved.definition,
         resolved.manifest,
+        actor,
       );
       if (saved.ok) {
         writeHistory((history) => history.record({

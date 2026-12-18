@@ -75,6 +75,10 @@ cancellation, or event guarantees.
 
 ## Control-plane history and MCP
 
+Operators can post run events to webhooks; see
+[run notifications](webhooks.md).
+
+
 REST and MCP share one in-memory projection store. A run created through
 either interface can be polled through the other. Lookup, cancellation and
 session launch require a run already known to this Gauntlet process; the

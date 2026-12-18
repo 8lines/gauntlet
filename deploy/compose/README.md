@@ -204,6 +204,18 @@ The Compose distribution does not set `GAUNTLET_DATA_DIR`, so Gauntlet keeps
 pinned operations in memory and they are lost when the container restarts.
 The server logs a `GAUNTLET_DATA_EPHEMERAL` warning at startup to say so.
 
+## Run notifications
+
+To post run events to Slack or another webhook, put the URL in the installed
+`.env` as `GAUNTLET_WEBHOOK_1_URL` (and, for a signed `json` webhook, a secret
+of at least 32 characters as `GAUNTLET_WEBHOOK_1_SECRET`), reference those
+names from the `notifications` section of `config.yaml`, and run
+`./gauntlet up -d --wait`. A second webhook uses `GAUNTLET_WEBHOOK_2_URL` and
+`GAUNTLET_WEBHOOK_2_SECRET`. `./gauntlet config` masks all four values. The
+container reaches the webhook through the `gauntlet` adapters network, so that
+network must allow outbound traffic to the receiver. See
+[run notifications](../../docs/reference/webhooks.md).
+
 ## MCP access for AI clients
 
 Set `GAUNTLET_MCP_ENABLED=true` in the installed `.env` and run

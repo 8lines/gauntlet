@@ -146,6 +146,10 @@ assert.deepEqual(service.environment, {
   GAUNTLET_MCP_ALLOWED_ORIGINS_JSON: "[]",
   GAUNTLET_AUTH_SECRET: "",
   GAUNTLET_ALLOWED_HOSTS: "",
+  GAUNTLET_WEBHOOK_1_URL: "",
+  GAUNTLET_WEBHOOK_1_SECRET: "",
+  GAUNTLET_WEBHOOK_2_URL: "",
+  GAUNTLET_WEBHOOK_2_SECRET: "",
 });
 
 assert.equal(service.ports.length, 1);
@@ -202,9 +206,14 @@ assert.equal(service.healthcheck.timeout, "2s");
 assert.equal(service.healthcheck.retries, 6);
 assert.equal(service.healthcheck.start_period, "5s");
 
-// The authentication signing secret is the one credential the service takes, from the private `.env`
-// (empty by default); nothing else in the rendered service may look like a credential.
-const { GAUNTLET_AUTH_SECRET: _authSecret, ...credentialFreeEnvironment } = service.environment;
+// The authentication signing secret and the webhook URLs and secrets are the credentials the service
+// takes, from the private `.env` (empty by default); nothing else in the rendered service may look like one.
+const {
+  GAUNTLET_AUTH_SECRET: _authSecret,
+  GAUNTLET_WEBHOOK_1_SECRET: _webhook1Secret,
+  GAUNTLET_WEBHOOK_2_SECRET: _webhook2Secret,
+  ...credentialFreeEnvironment
+} = service.environment;
 const serializedService = JSON.stringify({ ...service, environment: credentialFreeEnvironment });
 assert.equal(serializedService.includes("/_gauntlet/v1"), false);
 assert.equal(serializedService.includes("/ready"), true);
@@ -225,6 +234,10 @@ assert.deepEqual(environmentKeys, [
   "GAUNTLET_MCP_ALLOWED_ORIGINS_JSON",
   "GAUNTLET_AUTH_SECRET",
   "GAUNTLET_ALLOWED_HOSTS",
+  "GAUNTLET_WEBHOOK_1_URL",
+  "GAUNTLET_WEBHOOK_1_SECRET",
+  "GAUNTLET_WEBHOOK_2_URL",
+  "GAUNTLET_WEBHOOK_2_SECRET",
 ]);
 
 const buildModel = renderComposeModel([composeFile, buildOverrideFile]);

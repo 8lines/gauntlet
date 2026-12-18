@@ -57,6 +57,7 @@ boundaries, request flow and state ownership. Details live in focused references
 | Operation definitions, profiles and capabilities | [Protocol model](reference/protocol-model.md) |
 | Which package versions work with which application release | [Compatibility](reference/compatibility.md) |
 | Idempotency, timeout, cancellation and scaling | [Run lifecycle](reference/run-lifecycle.md) |
+| Slack or webhook messages when runs start, fail or finish | [Run notifications](reference/webhooks.md) |
 | Source directories and responsibilities | [Repository guide](reference/repository.md) |
 | Canonical Adapter v1 wire contract | [Protocol package](../packages/protocol/README.md), [OpenAPI](../packages/protocol/openapi/adapter-v1.yaml), [JSON Schemas](../packages/protocol/schemas/v1) |
 | Server process and environment variables | [Server README](../apps/server/README.md) |

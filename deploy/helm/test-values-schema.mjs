@@ -105,7 +105,7 @@ test("the draft-07 values schema preserves all canonical configuration fragments
   const schema = JSON.parse(await readFile(chartSchemaUrl, "utf8"));
   assert.equal(schema.$schema, "http://json-schema.org/draft-07/schema#");
   assert.equal(Object.hasOwn(schema, "$defs"), false);
-  for (const name of ["id", "environment", "origin", "target", "exactOrigin", "basePath", "widget", "targetWidget", "auth", "passwordHash"]) {
+  for (const name of ["id", "environment", "origin", "target", "exactOrigin", "basePath", "widget", "targetWidget", "auth", "passwordHash", "notifications", "webhook", "idList", "envName"]) {
     assert.deepEqual(schema.definitions[name], normalizedDraft7Fragment(shared.$defs[name]), name);
   }
   const references = JSON.stringify(schema).match(/"\$ref":"([^"]+)"/g) ?? [];
@@ -128,6 +128,22 @@ test("widget configuration passes through the chart and invalid origins are reje
     "--set-json", "config.targets[0].widget={\"origins\":[\"https://shop.staging.example/\"]}",
   ]), 1);
   helm(withStaging(["--set-json", "config.widget={\"enabled\":\"yes\"}"]), 1);
+});
+
+test("webhook notifications pass through the chart by variable name and inline URLs are rejected", () => {
+  const notifications = {
+    webhooks: [{ id: "qa-chat", urlEnv: "GAUNTLET_WEBHOOK_QA_CHAT_URL", format: "slack", events: ["run.failed"] }],
+  };
+  const resources = render(undefined, ["--set-json", `config.notifications=${JSON.stringify(notifications)}`]);
+  const configMap = resources.find(({ kind }) => kind === "ConfigMap");
+  assert.deepEqual(parse(configMap.data["config.yaml"]).notifications, notifications);
+
+  helm(withStaging([
+    "--set-json", "config.notifications={\"webhooks\":[{\"id\":\"qa\",\"url\":\"https://hooks.example.test/secret\",\"format\":\"slack\",\"events\":[\"run.failed\"]}]}",
+  ]), 1);
+  helm(withStaging([
+    "--set-json", "config.notifications={\"webhooks\":[{\"id\":\"qa\",\"urlEnv\":\"QA_URL\",\"format\":\"json\",\"events\":[\"run.failed\"]}]}",
+  ]), 1);
 });
 
 test("valid digest, private ingress, explicit peers, and long release names remain usable", () => {
