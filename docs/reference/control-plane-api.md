@@ -30,6 +30,7 @@ also answer at the root.
 | `GET` | `/api/v1/targets/{targetId}/pins` | List the caller's pinned operations on a target. |
 | `PUT` | `/api/v1/targets/{targetId}/pins/{operationId}` | Pin an operation. |
 | `DELETE` | `/api/v1/targets/{targetId}/pins/{operationId}` | Unpin an operation. |
+| `GET` | `/api/v1/schedules` | List configured operation schedules with their next fire time and last result. |
 
 There is intentionally no “fetch any adapter URL”, “execute command”, or
 “proxy arbitrary endpoint” route.
@@ -129,3 +130,40 @@ for every `/widget` path and never reads the directory. See
 and cache semantics.
 
 [Server configuration](../../apps/server/README.md) · [Architecture](../architecture.md) · [Documentation index](../README.md)
+
+## Schedules
+
+`GET /api/v1/schedules` returns the [configured schedules](../../config/README.md#schedules)
+in configuration order. The list is read-only; schedules change only in the
+configuration file.
+
+```json
+{
+  "schedules": [{
+    "id": "nightly-reset",
+    "cron": "0 3 * * *",
+    "timezone": "Europe/Warsaw",
+    "targetId": "billing",
+    "operationId": "reset-demo-data",
+    "dryRun": false,
+    "enabled": true,
+    "nextFireAt": "2026-12-19T02:00:00.000Z",
+    "lastFire": {
+      "scheduledAt": "2026-12-18T02:00:00.000Z",
+      "outcome": "started",
+      "runId": "run-42",
+      "runState": "queued"
+    }
+  }]
+}
+```
+
+`nextFireAt` is `null` for a disabled schedule and `lastFire` is `null` until
+the first fire since the process started. `outcome` is `started`, `skipped`
+(the previous fire or its run is still active), `refused` (checked before any
+request to the target) or `failed` (the target rejected the run). A
+non-started fire has a `reason`: `previous-fire-in-progress`,
+`previous-run-active`, `operation-unavailable`,
+`confirmation-not-acknowledged`, `dry-run-unsupported`, `input-invalid` or
+`run-rejected`, and may carry a sanitized `problem`. The schedule's input is
+never returned. Poll a started run with its `runId` through the run routes.

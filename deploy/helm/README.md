@@ -136,6 +136,11 @@ paths, queries, or fragments in a target. Confirm target reachability from the
 Gauntlet network boundary before installation; the chart never infers network
 rules from URLs.
 
+`config.schedules` passes through to the rendered configuration file
+unchanged; see [schedules](../../config/README.md#schedules). The chart runs
+one replica, which is also the only supported layout for schedules of
+operations that take no idempotency key.
+
 `config.widget` and each target's `config.targets[].widget.origins` pass
 through to the rendered configuration file unchanged. `config.widget.enabled`
 defaults to `false`, and every target origin must be an exact canonical
