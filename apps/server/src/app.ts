@@ -27,6 +27,12 @@ import {
 } from "./problem-response.js";
 import { registerPinRoutes } from "./pin-routes.js";
 import { registerRoutes } from "./routes.js";
+import {
+  createSqliteRunHistory,
+  DEFAULT_RUN_HISTORY_MAX_AGE_DAYS,
+  DEFAULT_RUN_HISTORY_MAX_RUNS,
+  type RunHistoryRetention,
+} from "./run-history.js";
 import { createRunProxyService } from "./run-proxy-service.js";
 import { createSqlitePinStore } from "./sqlite-pin-store.js";
 import { createStaticTargetProvider } from "./static-target-provider.js";
@@ -78,9 +84,11 @@ export interface CreateAppOptions {
   readonly requestTimeout?: number;
   /**
    * Existing, writable directory for Gauntlet's SQLite database (`gauntlet.sqlite`), which holds
-   * pinned operations. Omitted ⇒ the database is in memory and is lost on restart.
+   * pinned operations and the run history. Omitted ⇒ the database is in memory and is lost on restart.
    */
   readonly dataDir?: string;
+  /** Run history retention; each limit defaults to `DEFAULT_RUN_HISTORY_*`. */
+  readonly runHistory?: Partial<RunHistoryRetention>;
 }
 
 export interface AuthOptions {
@@ -125,13 +133,13 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     ...(options.supportedProfiles === undefined ? {} : { supportedProfiles: options.supportedProfiles }),
     ...(options.supportedCapabilities === undefined ? {} : { supportedCapabilities: options.supportedCapabilities }),
   });
-  const runs = createRunProxyService({
-    registry,
-    client,
-    manifests,
-    store,
-    ...(options.clock === undefined ? {} : { clock: options.clock }),
-  });
+  const retention: RunHistoryRetention = {
+    maxRuns: options.runHistory?.maxRuns ?? DEFAULT_RUN_HISTORY_MAX_RUNS,
+    maxAgeDays: options.runHistory?.maxAgeDays ?? DEFAULT_RUN_HISTORY_MAX_AGE_DAYS,
+  };
+  if (!Object.values(retention).every((value) => Number.isSafeInteger(value) && value > 0)) {
+    throw new TypeError("Run history limits must be positive safe integers");
+  }
 
   const database = openDatabase({
     clock,
@@ -140,6 +148,15 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
 
   // Closed by the Fastify onClose hook, or here when composition fails before there is an app to close.
   try {
+    const history = createSqliteRunHistory(database, retention, clock);
+    const runs = createRunProxyService({
+      registry,
+      client,
+      manifests,
+      store,
+      history,
+      ...(options.clock === undefined ? {} : { clock: options.clock }),
+    });
     const app = Fastify({
       logger: false,
       exposeHeadRoutes: false,
@@ -177,9 +194,9 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     configureProblemResponses(app, dashboard === undefined ? {} : { spaFallback: (_request, reply) => dashboard.sendIndex(reply) });
     registerAuth(app, { ...auth, clock, basePath });
     const dataSources = createDataSourceService(client, manifests);
-    registerRoutes(app, { dataSources, manifests, runs, maxUploadBytes });
+    registerRoutes(app, { dataSources, manifests, runs, history, maxUploadBytes });
     registerPinRoutes(app, { pins: createSqlitePinStore(database), registry, clock });
-    registerMcp(app, { dataSources, manifests, runs, maxUploadBytes }, mcp);
+    registerMcp(app, { dataSources, manifests, runs, history, maxUploadBytes }, mcp);
     await app.ready();
     return app;
   } catch (error) {

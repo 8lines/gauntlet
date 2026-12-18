@@ -8,8 +8,14 @@ import { z } from "zod";
 import type { DataSourceService } from "./data-source-service.js";
 import type { ManifestService } from "./manifest-service.js";
 import { ANONYMOUS, principalActor, principalStorage, requestPrincipal } from "./auth/principal.js";
+import { RUN_HISTORY_PAGE_LIMIT, RUN_STATES, type RunHistory } from "./run-history.js";
 import type { RunProxyService } from "./run-proxy-service.js";
-import { INTERNAL_ERROR_PROBLEM, INVALID_REQUEST_PROBLEM, PAYLOAD_TOO_LARGE_PROBLEM } from "./problem-response.js";
+import {
+  INTERNAL_ERROR_PROBLEM,
+  INVALID_REQUEST_PROBLEM,
+  PAYLOAD_TOO_LARGE_PROBLEM,
+  RUN_HISTORY_UNAVAILABLE_PROBLEM,
+} from "./problem-response.js";
 import { safeProblem } from "./safe-problem.js";
 
 export interface McpOptions {
@@ -21,6 +27,7 @@ export interface McpOptions {
 interface McpDependencies {
   readonly manifests: ManifestService;
   readonly runs: RunProxyService;
+  readonly history: RunHistory;
   readonly dataSources: DataSourceService;
   readonly maxUploadBytes: number;
 }
@@ -124,12 +131,31 @@ function createServer(dependencies: McpDependencies): McpServer {
     operationId,
     request,
     principalActor(principalStorage.getStore() ?? ANONYMOUS),
+    "mcp",
   ))));
 
   server.registerTool("gauntlet_get_run", {
-    description: "Poll a run known to this Gauntlet process, including runs created through the dashboard. Returns state, progress, output, sanitized Problems, artifacts and follow-up actions. History is lost on server restart.",
+    description: "Poll a run known to this Gauntlet process, including runs created through the dashboard. Returns state, progress, output, sanitized Problems, artifacts and follow-up actions. Run projections are lost on server restart; gauntlet_list_runs keeps a summary.",
     inputSchema: z.strictObject(run), annotations: readOnly,
   }, guard(async ({ targetId, runId }) => clientResult(await dependencies.runs.get(targetId, runId))));
+
+  server.registerTool("gauntlet_list_runs", {
+    description: "List recent runs created through this Gauntlet, newest first, from the run history: who ran which operation revision, impact, dry-run, source, input field names (never values), last observed state and problem type. Filter by target, operation, state or principal; pass nextCursor as cursor for the next page. Use gauntlet_get_run for a run's output.",
+    inputSchema: z.strictObject({
+      targetId: id.optional(),
+      operationId: id.optional(),
+      state: z.enum(RUN_STATES as [string, ...string[]]).optional(),
+      principal: z.string().min(1).max(256).optional(),
+      cursor: z.string().regex(/^[1-9][0-9]{0,15}$/).optional(),
+      limit: z.number().int().min(1).max(RUN_HISTORY_PAGE_LIMIT).optional(),
+    }), annotations: readOnly,
+  }, guard(async (filter) => {
+    try {
+      return result(dependencies.history.list(filter as Parameters<RunHistory["list"]>[0]));
+    } catch {
+      return problemResult(RUN_HISTORY_UNAVAILABLE_PROBLEM);
+    }
+  }));
 
   server.registerTool("gauntlet_cancel_run", {
     description: "Request cooperative cancellation of a known run. Requires the target's gauntlet-run-cancellation@1 capability and operation cancellation support. Inspect the returned state; cancellation does not undo side effects.",

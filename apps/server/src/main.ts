@@ -97,7 +97,7 @@ function emitDataEphemeralWarning(): void {
   if (dataEphemeralWarningEmitted) return;
   dataEphemeralWarningEmitted = true;
   try {
-    process.emitWarning("GAUNTLET_DATA_DIR is not set; pinned operations are kept in memory and lost on restart", {
+    process.emitWarning("GAUNTLET_DATA_DIR is not set; pinned operations and run history are kept in memory and lost on restart", {
       code: "GAUNTLET_DATA_EPHEMERAL",
     });
   } catch {
@@ -120,6 +120,28 @@ export function basePathConfiguration(
   } catch {
     throw new TypeError("Invalid base path configuration");
   }
+}
+
+/**
+ * `GAUNTLET_RUN_HISTORY_MAX_RUNS` and `GAUNTLET_RUN_HISTORY_MAX_AGE_DAYS`, each a positive integer
+ * when set. An invalid value fails startup without being echoed.
+ */
+export function runHistoryConfiguration(
+  environment: Readonly<Record<string, string | undefined>>,
+): NonNullable<CreateAppOptions["runHistory"]> {
+  const limit = (value: string | undefined): number | undefined => {
+    if (value === undefined) return undefined;
+    if (!/^[1-9][0-9]{0,15}$/.test(value) || !Number.isSafeInteger(Number(value))) {
+      throw new TypeError("Invalid run history configuration");
+    }
+    return Number(value);
+  };
+  const maxRuns = limit(ownEnvironmentString(environment, "GAUNTLET_RUN_HISTORY_MAX_RUNS"));
+  const maxAgeDays = limit(ownEnvironmentString(environment, "GAUNTLET_RUN_HISTORY_MAX_AGE_DAYS"));
+  return {
+    ...(maxRuns === undefined ? {} : { maxRuns }),
+    ...(maxAgeDays === undefined ? {} : { maxAgeDays }),
+  };
 }
 
 /** Decoded `GAUNTLET_AUTH_SECRET`, or undefined when unset. */
@@ -156,6 +178,7 @@ export async function loadConfiguredServer(
     environment: configuration.instance.environment,
     targets: configuration.targets,
     mcp: mcpConfiguration(environment),
+    runHistory: runHistoryConfiguration(environment),
     widget: {
       enabled: configuration.widget.enabled,
       ...(widgetDir === undefined ? {} : { dir: widgetDir }),

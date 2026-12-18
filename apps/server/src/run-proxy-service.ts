@@ -35,6 +35,7 @@ import { ownFrozenJson } from "./ownership.js";
 import { safeRunProjection } from "./safe-problem.js";
 import type { TargetRegistry } from "./target-registry.js";
 import type { GauntletStore } from "./gauntlet-store.js";
+import type { RunHistory, RunSource } from "./run-history.js";
 
 const INVALID_RESPONSE: Problem = Object.freeze({
   type: "urn:gauntlet:problem:adapter-invalid-response",
@@ -72,6 +73,8 @@ const LAUNCH_UNAVAILABLE: Problem = Object.freeze({
   status: 409,
 });
 const MAX_SESSION_TTL_MS = 15 * 60_000;
+/** The history principal of runs created while authentication is disabled. */
+const ANONYMOUS_PRINCIPAL_ID = "anonymous";
 
 export type ResolvedOperationResult =
   | {
@@ -85,8 +88,11 @@ export type ResolvedOperationResult =
 
 export interface RunProxyService {
   resolveOperation(targetId: string, operationId: string): Promise<ResolvedOperationResult>;
-  /** `actor`, when given, is the verified caller and replaces any actor in the request context. */
-  create(targetId: string, operationId: string, request: unknown, actor?: RunActor): Promise<ClientResult<Run>>;
+  /**
+   * `actor`, when given, is the verified caller and replaces any actor in the request context.
+   * `source` is recorded in the run history; it defaults to `dashboard`.
+   */
+  create(targetId: string, operationId: string, request: unknown, actor?: RunActor, source?: RunSource): Promise<ClientResult<Run>>;
   get(targetId: string, runId: string): Promise<ClientResult<Run>>;
   createUpload(targetId: string, file: Blob, fileName?: string): Promise<ClientResult<UploadResponse>>;
   cancel(targetId: string, runId: string): Promise<ClientResult<Run>>;
@@ -104,6 +110,8 @@ export interface RunProxyServiceOptions {
   readonly client: AdapterClient;
   readonly manifests: ManifestService;
   readonly store: GauntletStore;
+  /** Durable record of created runs; omitted ⇒ nothing is recorded. */
+  readonly history?: RunHistory;
   readonly clock?: () => Date;
 }
 
@@ -205,6 +213,15 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
    */
   const definitions = new Map<string, OperationDefinition>();
   const definitionKey = (targetId: string, operationId: string) => `${targetId}\u0000${operationId}`;
+  /** The adapter already accepted the run, so a history failure must not turn it into an error. */
+  const writeHistory = (write: (history: RunHistory) => void): void => {
+    if (options.history === undefined) return;
+    try {
+      write(options.history);
+    } catch {
+      // The run stays available through its projection; only its audit record is missing.
+    }
+  };
 
   const readStoredRun = (
     targetId: string,
@@ -284,6 +301,7 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
         || !projectionIsValid(ownedIncoming, storedRead.run)) {
         return failure(INVALID_RESPONSE);
       }
+      writeHistory((history) => history.observe(target.id, storedRead.run));
       return { ok: true, value: storedRead.run };
     } catch {
       return failure(INVALID_RESPONSE);
@@ -418,7 +436,13 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
       return await resolveCompatibleOperation(refreshed, operationId);
     },
 
-    async create(targetId: string, operationId: string, request: unknown, actor?: RunActor): Promise<ClientResult<Run>> {
+    async create(
+      targetId: string,
+      operationId: string,
+      request: unknown,
+      actor?: RunActor,
+      source: RunSource = "dashboard",
+    ): Promise<ClientResult<Run>> {
       const validation = validateCreateRunRequest(request);
       if (!validation.ok) {
         return failure(validation.problem);
@@ -460,12 +484,24 @@ export function createRunProxyService(options: RunProxyServiceOptions): RunProxy
         || result.value.operationRevision !== resolved.definition.revision) {
         return failure(INVALID_RESPONSE);
       }
-      return await saveProjection(
+      const saved = await saveProjection(
         resolved.target,
         result.value,
         resolved.definition,
         resolved.manifest,
       );
+      if (saved.ok) {
+        writeHistory((history) => history.record({
+          targetId,
+          run: saved.value,
+          impact: resolved.definition.execution.impact,
+          dryRun: ownedRequest.dryRun === true,
+          principal: actor ?? { id: ANONYMOUS_PRINCIPAL_ID },
+          source,
+          input: ownedRequest.input,
+        }));
+      }
+      return saved;
     },
 
     async get(targetId: string, runId: string): Promise<ClientResult<Run>> {

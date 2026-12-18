@@ -91,6 +91,7 @@ requests and unknown tool names use SDK protocol errors.
 | `gauntlet_get_operation` | Read the complete input/output definition, revision, presets, bindings and execution policy. |
 | `gauntlet_create_run` | Invoke one operation with explicit `targetId`, `operationId` and an Adapter v1 `request`. |
 | `gauntlet_get_run` | Poll a known run and retrieve progress, output, artifacts, Problems and follow-up actions. |
+| `gauntlet_list_runs` | List recent runs from the [run history](reference/control-plane-api.md#run-history), newest first, with optional `targetId`, `operationId`, `state`, `principal`, `cursor` and `limit` (1 to 100). Returns who ran what, never input values. |
 | `gauntlet_cancel_run` | Request cooperative cancellation where supported. |
 | `gauntlet_query_data_source` | Search allowed field values and follow `nextCursor`. |
 | `gauntlet_resolve_data_source` | Resolve existing values to current labels and metadata. |

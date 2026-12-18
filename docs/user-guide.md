@@ -99,7 +99,7 @@ not cancel the application run, and cancellation does not roll back changes.
 
 Every run has its own address, `/t/<target>/o/<operation>/r/<run>`, so a result
 can be reloaded, shared with a colleague who uses the same Gauntlet server and
-reopened later. Run history is held in the Gauntlet server's memory; a link to a
+reopened later. A run's result is held in the Gauntlet server's memory; a link to a
 run that the server no longer has shows "This run is no longer available".
 
 The environment overview and search list your recent runs. They are stored in
@@ -111,9 +111,17 @@ keep a separate list in the widget.
 ## History and AI clients
 
 Dashboard and MCP calls share the same server-side run projections. They are
-stored in memory: restarting Gauntlet loses that history. Application runs
-and their effects have a separate lifecycle; lost history does not mean the
-application rolled back the work.
+stored in memory: restarting Gauntlet loses a run's output, artifacts and
+follow-up actions. Application runs and their effects have a separate
+lifecycle; a lost result does not mean the application rolled back the work.
+
+Gauntlet also keeps a run history: who ran which operation, when, from the
+dashboard, MCP or an API token, whether it was a dry run, and the last state it
+saw. It records input field names but never their values. The history is kept
+across restarts when the operator sets `GAUNTLET_DATA_DIR`, and is trimmed to
+the newest runs and a maximum age. Read it through
+[`GET /api/v1/runs`](reference/control-plane-api.md#run-history) or the MCP
+tool `gauntlet_list_runs`.
 
 An AI client can use the same catalog through [MCP](mcp.md). It must inspect the
 operation definition, follow its input and execution requirements, and poll
@@ -132,7 +140,10 @@ do not authorize the AI to take further actions.
 | Operation is busy or queued | Another invocation may hold the execution slot. Wait or inspect that run before retrying. |
 | Upload is rejected or expired | Check the file's type/size and obtain a fresh upload reference. MCP also has a JSON body limit. |
 | Run failed or timed out | Read the reported Problem and ask the application owner whether any domain recovery is needed. |
-| Run history disappeared | Check whether Gauntlet restarted. Its projection history is currently in memory. |
+| A run link shows "This run is no longer available" | Gauntlet restarted and the run's result was in memory. `GET /api/v1/runs` or `gauntlet_list_runs` still shows who ran it and its last state when the run history is kept. |
+| Run history disappeared after a restart | Ask the operator to set `GAUNTLET_DATA_DIR` to persistent storage; without it the history is in memory. |
+| An old run is missing from the run history | The history keeps the newest `GAUNTLET_RUN_HISTORY_MAX_RUNS` runs (default 10000) for `GAUNTLET_RUN_HISTORY_MAX_AGE_DAYS` (default 90). |
+| A run in the history still shows `queued` or `running` | Nobody opened, polled or cancelled it through Gauntlet after creation, so Gauntlet never saw it finish. Open the run while Gauntlet still has it. |
 | MCP URL returns 404 | Verify MCP is enabled and the URL ends in `/mcp` on the control-plane listener. |
 | MCP request returns 403 | A supplied Origin must match the configured allow-list. See the MCP access settings. |
 

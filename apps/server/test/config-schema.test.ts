@@ -15,6 +15,8 @@ const mainRuntimeKeys = [
   "GAUNTLET_AUTH_SECRET",
   "GAUNTLET_DATA_DIR",
   "GAUNTLET_BASE_PATH",
+  "GAUNTLET_RUN_HISTORY_MAX_RUNS",
+  "GAUNTLET_RUN_HISTORY_MAX_AGE_DAYS",
 ] as const;
 const configurationFileKey = "GAUNTLET_CONFIG_FILE";
 const legacySourceKeys = [
