@@ -16,7 +16,8 @@ export type CheckId =
   | "allowed-hosts-unset"
   | "adapter-public-address"
   | "adapter-on-public-origin"
-  | "adapter-reachable-publicly";
+  | "adapter-reachable-publicly"
+  | "webhook-plaintext";
 
 export interface PreflightCheck {
   readonly id: CheckId;
@@ -204,6 +205,21 @@ export function allowedHostsChecks(input: PreflightInput): PreflightCheck[] {
     "Authentication is off and GAUNTLET_ALLOWED_HOSTS is unset, so a DNS-rebinding page can reach the API through any host name.")];
 }
 
+/** Loopback, a private IP literal, or a name that only resolves inside a private network. */
+function isPrivateHost(url: URL): boolean {
+  const host = bareHostname(url);
+  if (isLoopbackHost(url)) return true;
+  if (isIP(host) !== 0) return !isPublicAddress(host);
+  return !host.includes(".") || host.endsWith(".internal") || host.endsWith(".local");
+}
+
+export function webhookChecks(input: PreflightInput): PreflightCheck[] {
+  return (input.options.notifications?.webhooks ?? [])
+    .filter(({ url }) => url.protocol === "http:" && !isPrivateHost(url))
+    .map(({ id, url }) => check("webhook-plaintext", "warning",
+      `Webhook ${id} posts run notifications over plain HTTP to ${url.host}, so its URL and payloads cross the network unencrypted.`));
+}
+
 async function addressChecks(target: StaticTargetConfig, dependencies: PreflightDependencies): Promise<PreflightCheck[]> {
   const url = new URL(target.adapterUrl);
   const host = bareHostname(url);
@@ -309,6 +325,7 @@ export async function runPreflightChecks(input: PreflightInput, dependencies: Pr
     ...authChecks(input),
     ...mcpChecks(input),
     ...allowedHostsChecks(input),
+    ...webhookChecks(input),
     ...await targetChecks(input, dependencies),
   ];
   return sortChecks(checks);

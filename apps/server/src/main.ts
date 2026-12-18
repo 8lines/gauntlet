@@ -7,6 +7,7 @@ import { decodeAuthSecret } from "./auth/secret.js";
 import { parseBasePath } from "./base-path.js";
 import { validateMcpOptions, type McpOptions } from "./mcp.js";
 import { loadServerConfiguration, type ServerConfiguration } from "./config.js";
+import { resolveWebhooks } from "./notifications.js";
 import { parseAllowedHosts } from "./request-security.js";
 
 export interface ListenAddress {
@@ -150,6 +151,9 @@ export async function loadConfiguredServer(
   const dataDir = ownEnvironmentString(environment, "GAUNTLET_DATA_DIR");
   const secret = configuration.auth.mode === "none" ? undefined : authSecret(environment);
   const allowedHosts = allowedHostsConfiguration(environment);
+  const webhooks = resolveWebhooks(configuration.notifications, (name) => ownEnvironmentString(environment, name));
+  const notificationUrl = configuration.notifications.publicUrl
+    ?? (configuration.auth.mode === "none" ? undefined : configuration.auth.publicUrl);
   const options: CreateAppOptions = {
     basePath: basePathConfiguration(environment, configuration.basePath),
     auth: { configuration: configuration.auth, ...(secret === undefined ? {} : { secret }) },
@@ -160,6 +164,9 @@ export async function loadConfiguredServer(
       enabled: configuration.widget.enabled,
       ...(widgetDir === undefined ? {} : { dir: widgetDir }),
     },
+    ...(webhooks.length === 0 ? {} : {
+      notifications: { webhooks, ...(notificationUrl === undefined ? {} : { publicUrl: notificationUrl }) },
+    }),
     ...(allowedHosts === undefined ? {} : { allowedHosts }),
     ...(dashboardDir === undefined ? {} : { dashboardDir }),
     ...(dataDir === undefined ? {} : { dataDir }),

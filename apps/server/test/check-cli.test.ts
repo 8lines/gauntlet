@@ -173,6 +173,34 @@ test("a plaintext public URL is a warning unless it is loopback", async () => {
   }
 });
 
+test("a plain HTTP webhook to a non-private host is a warning; a missing webhook URL is config-invalid", async () => {
+  const hooks = (...urls: string[]) => ({
+    notifications: {
+      webhooks: urls.map((_, index) => ({ id: `hook-${index}`, urlEnv: `HOOK_${index}_URL`, format: "slack", events: ["run.failed"] })),
+    },
+  });
+  const urls = [
+    "http://hooks.example.test/T000/secret-path",
+    "https://hooks.example.test/T000/secret-path",
+    "http://10.0.0.9/hook",
+    "http://notifier.monitoring.svc.cluster.local/hook",
+    "http://notifier/hook",
+    "http://localhost:9000/hook",
+    "http://203.0.113.9/hook",
+  ];
+  const environment = Object.fromEntries(urls.map((url, index) => [`HOOK_${index}_URL`, url]));
+  const result = await report([], { document: secure(hooks(...urls)), environment });
+  assert.deepEqual(result.ids, ["warning:webhook-plaintext", "warning:webhook-plaintext"]);
+  assert.match(result.checks[0]!.message, /Webhook hook-0 .* hooks\.example\.test,/);
+  assert.match(result.checks[1]!.message, /Webhook hook-6 .* 203\.0\.113\.9,/);
+  assert.equal(result.stdout.includes("secret-path"), false);
+
+  const missing = await report([], { document: secure(hooks("unused")) });
+  assert.equal(missing.code, 2);
+  assert.deepEqual(missing.ids, ["error:config-invalid"]);
+  assert.match(missing.checks[0]!.message, /Webhook hook-0: HOOK_0_URL is not set/);
+});
+
 test("address classification follows the private, loopback, link-local and CGNAT ranges", () => {
   for (const address of [
     "10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.255", "192.168.1.1", "127.0.0.1", "127.8.9.10",

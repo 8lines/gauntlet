@@ -18,6 +18,7 @@ import { basePathRouting, injectBasePath, parseBasePath } from "./base-path.js";
 import { createDataSourceService } from "./data-source-service.js";
 import { openDatabase } from "./database.js";
 import { registerMcp, validateMcpOptions, type McpOptions } from "./mcp.js";
+import { createRunNotifier, type NotificationOptions, type RunNotifierTiming } from "./notifications.js";
 import { createInMemoryGauntletStore } from "./in-memory-gauntlet-store.js";
 import { createManifestService } from "./manifest-service.js";
 import {
@@ -81,6 +82,10 @@ export interface CreateAppOptions {
    * pinned operations. Omitted ⇒ the database is in memory and is lost on restart.
    */
   readonly dataDir?: string;
+  /** Outbound run webhooks with their resolved URLs and secrets; omitted ⇒ none. */
+  readonly notifications?: NotificationOptions;
+  /** Overrides webhook delivery and fallback-read timing; for tests. */
+  readonly notificationTiming?: RunNotifierTiming;
 }
 
 export interface AuthOptions {
@@ -125,12 +130,22 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     ...(options.supportedProfiles === undefined ? {} : { supportedProfiles: options.supportedProfiles }),
     ...(options.supportedCapabilities === undefined ? {} : { supportedCapabilities: options.supportedCapabilities }),
   });
+  const notifier = options.notifications === undefined || options.notifications.webhooks.length === 0
+    ? undefined
+    : createRunNotifier({
+        environment: options.environment,
+        basePath,
+        notifications: options.notifications,
+        refresh: (targetId, runId) => runs.get(targetId, runId),
+        ...(options.notificationTiming === undefined ? {} : { timing: options.notificationTiming }),
+      });
   const runs = createRunProxyService({
     registry,
     client,
     manifests,
     store,
     ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(notifier === undefined ? {} : { onProjection: notifier.observe }),
   });
 
   const database = openDatabase({
@@ -165,6 +180,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     });
     routing.install(app);
     app.addHook("onClose", async () => {
+      notifier?.close();
       if (database.isOpen) database.close();
     });
     app.addContentTypeParser(
@@ -183,6 +199,7 @@ export async function createApp(options: CreateAppOptions): Promise<FastifyInsta
     await app.ready();
     return app;
   } catch (error) {
+    notifier?.close();
     if (database.isOpen) database.close();
     throw error;
   }

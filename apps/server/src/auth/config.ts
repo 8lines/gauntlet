@@ -43,7 +43,8 @@ function plainRecord(value: unknown, allowed: readonly string[]): Readonly<Recor
   return record;
 }
 
-function publicUrl(value: unknown): URL {
+/** An origin-only public URL, as `auth.publicUrl` and `notifications.publicUrl` accept it. */
+export function publicUrl(value: unknown): URL {
   if (typeof value !== "string") throw invalid();
   let url: URL;
   try {

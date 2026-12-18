@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { isAlias, parseAllDocuments, visit } from "yaml";
 import { authConfiguration, type AuthConfiguration } from "./auth/config.js";
 import { parseBasePath } from "./base-path.js";
+import { notificationsConfiguration, type NotificationsConfiguration } from "./notifications.js";
 import { validateStaticTargets, type StaticTargetConfig } from "./static-target-provider.js";
 
 export const DEFAULT_CONFIG_FILE = "/etc/gauntlet/config.yaml";
@@ -66,6 +67,8 @@ export interface ServerConfiguration {
   readonly basePath: string;
   readonly widget: WidgetConfiguration;
   readonly auth: AuthConfiguration;
+  /** Outbound run webhooks; their URLs and secrets are read from the environment by name. */
+  readonly notifications: NotificationsConfiguration;
   readonly targets: readonly StaticTargetConfig[];
 }
 
@@ -220,7 +223,7 @@ function parseConfigurationText(path: string, bytes: Uint8Array): unknown {
 function validateConfigurationV1(value: unknown): ServerConfiguration {
   try {
     const record = ownDataRecord(value);
-    const allowed = ["version", "instance", "basePath", "targets", "widget", "auth"];
+    const allowed = ["version", "instance", "basePath", "targets", "widget", "auth", "notifications"];
     if (Object.keys(record).some((key) => !allowed.includes(key))
       || !["version", "instance", "targets"].every((key) => Object.hasOwn(record, key))
       || record.version !== 1) {
@@ -251,8 +254,9 @@ function validateConfigurationV1(value: unknown): ServerConfiguration {
 
     const widget = Object.hasOwn(record, "widget") ? widgetConfiguration(record.widget) : DISABLED_WIDGET;
     const auth = authConfiguration(record.auth);
+    const notifications = notificationsConfiguration(record.notifications);
     const basePath = Object.hasOwn(record, "basePath") ? parseBasePath(record.basePath) : "";
-    return Object.freeze({ version: 1, instance, basePath, widget, auth, targets });
+    return Object.freeze({ version: 1, instance, basePath, widget, auth, notifications, targets });
   } catch {
     throw configurationError("invalid-document");
   }
