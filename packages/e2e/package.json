@@ -19,6 +19,6 @@
   "files": ["dist", "README.md", "LICENSE"],
   "scripts": { "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/cli.js', 0o755)\"", "prepack": "pnpm --filter @8lines/gauntlet-e2e... build", "typecheck": "tsc -p tsconfig.json --noEmit", "test": "tsx --test test/**/*.test.ts" },
   "dependencies": { "@8lines/gauntlet-protocol": "workspace:*" },
-  "devDependencies": { "ai": "7.0.180", "e2e": "0.26.1" },
+  "devDependencies": { "ai": "7.1.7", "e2e": "0.26.1" },
   "peerDependencies": { "ai": "^7.0.0", "e2e": "^0.26.1" }
 }
