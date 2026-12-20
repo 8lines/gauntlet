@@ -134,3 +134,4 @@ checked the final bytes.
 - 2026-12-05: Bind the Next.js example after updating Next.js to 16.4.6 for its moderate advisories. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-11: The Spring reference only moves the starter version from 0.3.0 to 0.3.1 for the republished starter. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
 - 2026-12-18: The Helm README documents the new config.schedules passthrough. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.
+- 2026-12-20: The vite 8.2.6 and Symfony 7.4.27 lock updates changed the bound evaluation inputs. Hashes were re-bound to the current bytes without new model samples; this confirms content integrity, not behaviour.

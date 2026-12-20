@@ -19,7 +19,7 @@
     },
     {
       "path": "examples/symfony/composer.lock",
-      "sha256": "890d393653da2c773bfb8b299ffa86551ee675f05c616a442b5c3de2041318aa"
+      "sha256": "090f37db631f90023c4f095d5abb3898fbd8ffe3bf6f8d73e114f0df9dbc5b2b"
     },
     {
       "path": "package.json",
@@ -27,7 +27,7 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "sha256": "53b67801a1d756f6c25ab12301d641e6f7a9ac8c8c2eba1e8475e4d40d9638a8"
+      "sha256": "a68515661ba522c35b79c075b929214a47a05b1f30072717126f53102448c19f"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -73,7 +73,7 @@
         ".phpunit.result.cache",
         "vendor"
       ],
-      "sha256": "8474d0552e63fac5504f54be567ed3b9a3887121d1fa7d95de72de7b44b5e39f"
+      "sha256": "4f03936dcfa3fdec7e119c3907d1ec30d2b2c0bb8ae5e609daa7f51a261cada3"
     },
     {
       "path": "packages/protocol",
