@@ -42,6 +42,9 @@ they are separate from runtime MCP access.
 | Operate Kubernetes | [Helm runbook](../deploy/helm/README.md) and [private ingress examples](../deploy/helm/examples/README.md) |
 | Migrate retired Kubernetes manifests | [Migration procedure](../deploy/kubernetes/README.md) |
 | Require a password or API tokens | [Authentication](deployment/authentication.md) |
+| Run operations on a cron schedule | [Schedules](../config/README.md#schedules) |
+| Review who ran which operation and with what result | [Run history](reference/control-plane-api.md#run-history) |
+| Monitor runs and targets with Prometheus | [Metrics](../apps/server/README.md#metrics), enabled through [Compose](../deploy/compose/README.md#prometheus-metrics) or [Helm](../deploy/helm/README.md#prometheus-metrics) |
 | Review access and production restrictions | [Non-production boundary](safety/non-production-boundary.md) |
 | Secure an installation and keep it off production | [Hardening guide](safety/hardening.md), [security audit](safety/security-audit-2026-11.md) |
 | Upgrade or recover a deployment | [Upgrade](releases/upgrading.md), [upgrade guides per version](upgrades/README.md), [rollback](releases/rollback.md) |
